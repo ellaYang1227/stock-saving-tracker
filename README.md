@@ -35,8 +35,11 @@ npm run dev
 | `npm run dev` | 開發伺服器（不啟用 service worker） |
 | `npm run build` | 型別檢查並建置到 `dist/` |
 | `npm run preview` | 在本機執行建置結果，可測 PWA |
-| `npm run lint` | 檢查程式碼 |
+| `npm run lint` | 用 ESLint 檢查程式碼；`npm run lint:fix` 自動修正 |
+| `npm run lint:css` | 用 Stylelint 檢查樣式；`npm run lint:css:fix` 自動修正 |
 | `npm run icons` | 修改 `docs/design/` 的圖示後，重新產生 `public/icons/` |
+
+TypeScript 停在 6.0：檢查工具（typescript-eslint）還不支援 7，支援後再升級。
 
 ## 資料夾
 

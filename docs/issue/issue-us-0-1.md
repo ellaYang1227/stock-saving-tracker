@@ -39,6 +39,7 @@
 ## 做法與注意事項
 
 - **套件**：用 npm，提交 `package-lock.json`。安裝時取當下的穩定版，並確認彼此相容（2026-12-14 查到 Vite 8、React 19、Tailwind 4、vite-plugin-pwa 2 的相依範圍相容）
+- **TypeScript 版本**：用 6.0，typescript-eslint 還不支援 7
 - **Node 版本**：用 `.nvmrc` 固定，本機與 Cloudflare 用同一個大版本
 - **資料夾**：依功能分（`src/features/<功能>`），共用的放 `src/components`、`src/lib`
 - **ECharts**：集中在一個模組註冊用到的圖表與元件，不整包引入；圖表所在的頁面延後載入
@@ -54,6 +55,7 @@
 - AC4 不用 Lighthouse，改用 Chrome 開發者工具與手機實測：新版 Lighthouse 已移除 PWA 檢查（2026-12-14 確認）
 - 主畫面名稱用「存股」（2026-12-14 確認）
 - 第一版畫面放底部五個分頁（總覽、股利、研究、試算、設定）的空頁面，路由用 React Router（2026-12-14 確認）
+- 這張一併加上 ESLint 與 Stylelint，Stylelint 配合 Tailwind（2026-12-14 確認）
 - PR 預覽網址先維持公開，知道網址的人都能打開；目前沒有任何資料（2026-12-14 確認）
 
 ## 驗收條件
@@ -64,6 +66,7 @@
 - [ ] AC4 PWA 可安裝到手機主畫面：有 manifest、圖示與 service worker；Chrome 開發者工具 Application → Manifest 沒有錯誤，並實際在手機加到主畫面，圖示正確、能以獨立視窗打開
 - [ ] AC5 環境變數（Supabase URL、anon key）由 Pages 設定注入，不寫進程式碼；提供 .env.example
 - [ ] AC6 README 說明本機開發、建置與部署方式
+- [ ] AC7 有 ESLint（TypeScript、React）與 Stylelint（配合 Tailwind），`npm run lint`、`npm run lint:css` 都沒有錯誤與警告
 
 ## 驗收測試
 
@@ -81,11 +84,12 @@
 | T8 | 手機打開正式站 | 加到主畫面 → 從主畫面打開 | 圖示與名稱正確、沒有被裁到，以獨立視窗打開，沒有網址列 | AC4 |
 | T9 | 手機已安裝，正式站部署了新版 | 關掉 App 再重新打開；另外測一次不關掉，只切到別的 App 再切回來。出現「有新版本」後按「更新」 | 兩種都會出現「有新版本」，按「更新」後看到新版內容 | AC3、AC4 |
 | T10 | repo 全部檔案 | 搜尋 Supabase 網址與金鑰 | 只有 `.env.example` 的變數名稱，沒有實際的值 | AC5 |
+| T11 | T1 的資料夾 | 執行 `npm run lint`、`npm run lint:css`；再故意寫一處錯誤各跑一次 | 原本的程式都通過，故意寫的錯誤會被指出 | AC7 |
 
 ## 不在本次範圍
 
 - Supabase 專案、資料表、Google 登入：[#6](https://github.com/ellaYang1227/stock-saving-tracker/issues/6)
-- PR 自動檢查（型別、lint、建置）與排程：[#7](https://github.com/ellaYang1227/stock-saving-tracker/issues/7)
+- 在 PR 上自動執行檢查（型別、lint、建置）與排程：[#7](https://github.com/ellaYang1227/stock-saving-tracker/issues/7)
 - 深色模式切換、多語系：US-9.3、US-9.5
 - 各分頁的實際內容：各功能卡
 
