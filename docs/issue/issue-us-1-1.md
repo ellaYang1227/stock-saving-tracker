@@ -5,6 +5,8 @@
 ## 來源
 
 - 存股 App 原型故事地圖 US-1.1（畫面「登入」）：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- #6（US-0.2）實測：Google 登入畫面與通知信顯示 Supabase 的網域，看不懂
+- [Login with Google](https://supabase.com/docs/guides/auth/social-login/auth-google)、[Manage OAuth App Branding](https://support.google.com/cloud/answer/15549049)（2026-12-14 查閱）
 - 內文：github-issue-batch 建立的骨架，開始處理前用 github-issue 補齊
 
 ## 功能說明
@@ -15,3 +17,16 @@
 
 - [ ] AC1 只提供 Google 登入，不做 Apple／LINE
 - [ ] AC2 Google 登入後可綁定 Passkey，之後用 Passkey 登入（見 US-9.2）
+- [ ] AC3 改用 Google 官方登入元件（Google Identity Services）搭配 `signInWithIdToken`，登入畫面不再顯示 `<專案代號>.supabase.co`
+- [ ] AC4 在任何頁面登出或登入過期，都清除快取的個人資料（目前只在設定頁監聽）
+
+## 已確認
+
+- 2026-12-14：#6 先維持 `signInWithOAuth`，在這張卡改用 Google 官方登入元件
+
+## 待確認
+
+- **顯示「存股」**：Google 通過品牌驗證後才對所有人顯示 App 名稱，需要公開的介紹首頁、隱私權說明頁並發布應用程式。要在這張卡做，還是另開一張
+- **自訂網域**：品牌驗證沒通過時，是否改用 Supabase 自訂網域（付費方案加購，要有自己的網域）
+- **手機主畫面的 App**：官方元件會開彈出視窗，開始處理時先在手機實測能不能登入
+- **PR 預覽網址**：官方元件要求逐一登記來源網址，每個預覽網址不同；預覽網址是否保留原本的登入方式

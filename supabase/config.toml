@@ -1,0 +1,5 @@
+# 只用在本機（npx supabase start）；正式專案的設定在 Supabase 後台
+project_id = "stock-saving-tracker"
+
+[auth]
+site_url = "http://localhost:5173"
