@@ -2,6 +2,7 @@
 # 放在專案的 .github/workflows/discord-notify.yml，說明見 github-workflow 的 references/notifications.md
 #   - PR 被貼上「審核完成」：附審核結論，有「待確認追蹤」時提醒合併前先確認
 #   - issue 被貼上「需協助」
+# 第一行是「專案名稱（repo 名稱）」，專案名稱放在 repo 的 Actions 變數 PROJECT_NAME；沒設時只寫 repo 名稱
 # Webhook 網址放在 repo 的 Secret DISCORD_WEBHOOK_URL；沒設時這個 workflow 什麼都不做
 name: discord-notify
 
@@ -28,6 +29,7 @@ jobs:
           WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
+          PROJECT: ${{ vars.PROJECT_NAME }}
           EVENT: ${{ github.event_name }}
           NUM: ${{ github.event.pull_request.number || github.event.issue.number }}
           TITLE: ${{ github.event.pull_request.title || github.event.issue.title }}
@@ -36,6 +38,10 @@ jobs:
           if [ -z "$WEBHOOK" ]; then
             echo "沒有設定 DISCORD_WEBHOOK_URL，略過通知"
             exit 0
+          fi
+          SOURCE="${REPO#*/}"
+          if [ -n "$PROJECT" ]; then
+            SOURCE="${PROJECT}（${SOURCE}）"
           fi
           if [ "$EVENT" = "pull_request" ]; then
             # 最新一則審查 comment 的「## 審核結論」下一行，去掉粗體
@@ -49,8 +55,8 @@ jobs:
           else
             MSG="issue #$NUM 需協助"
           fi
-          TEXT=$(printf '%s\n%s\n%s' "$MSG" "$TITLE" "$LINK")
+          TEXT=$(printf '%s\n%s\n%s\n%s' "$SOURCE" "$MSG" "$TITLE" "$LINK")
           # allowed_mentions 為空：內文出現 @everyone 之類也不會通知整個頻道
           jq -n --arg c "$TEXT" '{content: $c, allowed_mentions: {parse: []}}' \
             | curl -sS --fail -H 'Content-Type: application/json' -d @- "$WEBHOOK" > /dev/null
-          echo "已通知：$MSG"
+          echo "已通知：$SOURCE $MSG"
