@@ -65,7 +65,7 @@
 
 ## 做法與注意事項
 
-- **migration**：用 Supabase CLI，檔案放 `supabase/migrations/`，先在本機 Docker（`npx supabase start`）驗證，再用 `npx supabase db push` 套到正式專案；不在網頁上直接改資料表
+- **migration**：用 Supabase CLI，檔案放 `supabase/migrations/`，先在本機 Docker（`npx supabase start`）驗證，再用 `npx supabase db push --remote` 套到正式專案；不在網頁上直接改資料表
 - **權限測試**：放 `supabase/tests/`，用 pgTAP 測「兩個使用者互相看不到」與「未登入讀不到」
 - **前端**：`src/lib/supabase.ts` 建立 client，沒有設定環境變數時不建立，首頁照常開啟（沿用 #5 的規則）；型別由 CLI 產生
 - **畫面**：設定頁放最小的「用 Google 登入」「登出」與目前帳號；正式的登入畫面由 US-1.1 做
@@ -106,7 +106,7 @@
 | 編號 | 前置條件 | 操作 | 預期結果 | 對應條件 |
 |---|---|---|---|---|
 | T1 | 本機 Docker 已啟動 | `npx supabase db reset` | 全部 migration 從頭套用成功 | AC1、AC2 |
-| T2 | 已推送到正式專案 | `npx supabase migration list` | 本機與正式專案的版本一致 | AC1 |
+| T2 | 已推送到正式專案 | `npx supabase migration list --remote` | 本機與正式專案的版本一致 | AC1 |
 | T3 | 使用者 A、B 各有一筆資料 | 以 A 讀取、修改、刪除 B 的資料，並新增 `user_id` 為 B 的資料 | 讀不到、改不到、刪不到；新增被拒 | AC3 |
 | T4 | A 登入 | 新增交易，帳戶用 B 的 | 被拒 | AC3 |
 | T5 | A 登入 | 讀取、寫入 `prices` | 可以讀取，寫入被拒 | AC3 |

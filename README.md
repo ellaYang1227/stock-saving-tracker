@@ -53,7 +53,7 @@ TypeScript 停在 6.0：檢查工具（typescript-eslint）還不支援 7，支�
 | `npx supabase test db` | 執行 `supabase/tests/` 的權限測試 |
 | `npx supabase gen types typescript --local --schema public > src/lib/database.types.ts` | 資料表改變後，重新產生前端用的型別（用 Git Bash 執行） |
 | `npx supabase login`、`npx supabase link` | 登入並連結正式專案，每台電腦做一次 |
-| `npx supabase db push` | 把新的 migration 套用到正式專案 |
+| `npx supabase db push --remote` | 把新的 migration 套用到正式專案 |
 
 新增資料表時，要一併啟用 RLS、寫出 policy 與 `grant`，並在 `supabase/tests/` 補測試。
 
