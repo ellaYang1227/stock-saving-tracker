@@ -60,13 +60,13 @@
 
 ## 驗收條件
 
-- [ ] AC1 以 React＋TypeScript＋Vite 建立專案，整合 Tailwind、TanStack Query、vite-plugin-pwa，Apache ECharts 採按需引入
-- [ ] AC2 Cloudflare Pages 專案名稱定為 stock-saving-tracker（網址 stock-saving-tracker.pages.dev），建立前確認未被佔用；定案後不得更名（Passkey 的 RP ID 綁這個網域，改名會讓所有 Passkey 失效）
-- [ ] AC3 推送到 main 自動部署正式站；PR 自動產生預覽網址
-- [ ] AC4 PWA 可安裝到手機主畫面：有 manifest、圖示與 service worker；Chrome 開發者工具 Application → Manifest 沒有錯誤，並實際在手機加到主畫面，圖示正確、能以獨立視窗打開
-- [ ] AC5 環境變數（Supabase URL、anon key）由 Pages 設定注入，不寫進程式碼；提供 .env.example
-- [ ] AC6 README 說明本機開發、建置與部署方式
-- [ ] AC7 有 ESLint（TypeScript、React）與 Stylelint（配合 Tailwind），`npm run lint`、`npm run lint:css` 都沒有錯誤與警告
+- [x] AC1 以 React＋TypeScript＋Vite 建立專案，整合 Tailwind、TanStack Query、vite-plugin-pwa，Apache ECharts 採按需引入
+- [x] AC2 Cloudflare Pages 專案名稱定為 stock-saving-tracker（網址 stock-saving-tracker.pages.dev），建立前確認未被佔用；定案後不得更名（Passkey 的 RP ID 綁這個網域，改名會讓所有 Passkey 失效）
+- [x] AC3 推送到 main 自動部署正式站；PR 自動產生預覽網址
+- [x] AC4 PWA 可安裝到手機主畫面：有 manifest、圖示與 service worker；Chrome 開發者工具 Application → Manifest 沒有錯誤，並實際在手機加到主畫面，圖示正確、能以獨立視窗打開
+- [x] AC5 環境變數（Supabase URL、anon key）由 Pages 設定注入，不寫進程式碼；提供 .env.example
+- [x] AC6 README 說明本機開發、建置與部署方式
+- [x] AC7 有 ESLint（TypeScript、React）與 Stylelint（配合 Tailwind），`npm run lint`、`npm run lint:css` 都沒有錯誤與警告
 
 ## 驗收測試
 
