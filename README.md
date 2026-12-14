@@ -51,6 +51,7 @@ TypeScript 停在 6.0：檢查工具（typescript-eslint）還不支援 7，支�
 | `npx supabase migration new <名稱>` | 新增一個 migration 檔 |
 | `npx supabase db reset` | 在本機從頭套用全部 migration |
 | `npx supabase test db` | 執行 `supabase/tests/` 的權限測試 |
+| `npx supabase gen types typescript --local --schema public > src/lib/database.types.ts` | 資料表改變後，重新產生前端用的型別（用 Git Bash 執行） |
 | `npx supabase login`、`npx supabase link` | 登入並連結正式專案，每台電腦做一次 |
 | `npx supabase db push` | 把新的 migration 套用到正式專案 |
 

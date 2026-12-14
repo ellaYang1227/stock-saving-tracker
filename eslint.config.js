@@ -6,7 +6,8 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage']),
+  // database.types.ts 由 Supabase CLI 產生
+  globalIgnores(['dist', 'coverage', 'src/lib/database.types.ts']),
   js.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
   {
