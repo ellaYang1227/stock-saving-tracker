@@ -12,8 +12,10 @@ export default defineConfig({
     react(),
     tailwindcss(),
     VitePWA({
-      // 新版先等待，由使用者按「更新」或關掉 App 重開才換上，避免填到一半的表單被重新整理
+      // 新版下載好後先等待，使用者按「更新」或把 App 全部關掉再開才換上，避免填到一半的表單被重新整理
       registerType: 'prompt',
+      // 第一次開啟的頁面也由 service worker 控制，按「更新」才會生效
+      workbox: { clientsClaim: true },
       manifest: {
         id: '/',
         name: '存股',

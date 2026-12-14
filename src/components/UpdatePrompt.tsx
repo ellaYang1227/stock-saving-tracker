@@ -1,20 +1,17 @@
-import { useRegisterSW } from 'virtual:pwa-register/react'
+import { useAppUpdate } from '@/lib/useAppUpdate'
 
 export function UpdatePrompt() {
-  const {
-    needRefresh: [needRefresh],
-    updateServiceWorker,
-  } = useRegisterSW()
+  const { hasUpdate, applyUpdate } = useAppUpdate()
 
   return (
     <div role="status">
-      {needRefresh && (
+      {hasUpdate && (
         <div className="flex items-center justify-between gap-3 border-t border-line bg-bg px-4 py-3 text-sm">
           有新版本
           <button
             type="button"
-            className="min-h-11 rounded-xl bg-[#1E3A8A] px-5 font-bold text-white"
-            onClick={() => void updateServiceWorker(true)}
+            className="min-h-11 rounded-xl bg-primary px-5 font-bold text-white"
+            onClick={applyUpdate}
           >
             更新
           </button>

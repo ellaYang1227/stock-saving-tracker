@@ -1,11 +1,11 @@
 import { NavLink } from 'react-router'
-import { tabs } from '@/app/tabs'
+import { TABS } from '@/app/tabs'
 
 export function TabBar() {
   return (
     <nav aria-label="主選單" className="border-t border-line bg-bg pb-[env(safe-area-inset-bottom)]">
       <ul className="flex">
-        {tabs.map((tab) => (
+        {TABS.map((tab) => (
           <li key={tab.path} className="flex-1">
             <NavLink
               to={tab.path}

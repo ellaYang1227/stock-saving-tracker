@@ -7,6 +7,7 @@
   --color-mute: var(--mute);
   --color-line: var(--line);
   --color-accent: var(--accent);
+  --color-primary: var(--primary);
 }
 
 /* 顏色取自原型；手動切換深淺色由 US-9.3 處理，這裡先跟隨系統 */
@@ -17,6 +18,8 @@
   --mute: #55607a;
   --line: rgb(47 107 255 / 0.18);
   --accent: #1f55e0;
+  /* 主要按鈕底色，配白字；深淺色共用 */
+  --primary: #1e3a8a;
 }
 
 @media (prefers-color-scheme: dark) {
