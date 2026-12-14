@@ -1,9 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { BrowserRouter, Route, Routes } from 'react-router'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from '@/app/AppLayout'
 import { TABS } from '@/app/tabs'
 import { EmptyPage } from '@/pages/EmptyPage'
-import { NotFoundPage } from '@/pages/NotFoundPage'
 
 const queryClient = new QueryClient()
 
@@ -16,7 +15,7 @@ export function App() {
             {TABS.map((tab) => (
               <Route key={tab.path} path={tab.path} element={<EmptyPage title={tab.label} />} />
             ))}
-            <Route path="*" element={<NotFoundPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
         </Routes>
       </BrowserRouter>
