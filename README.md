@@ -8,7 +8,7 @@ React、TypeScript、Vite、Tailwind CSS、React Router、TanStack Query、Apach
 
 ## 本機開發
 
-需要 Node.js 24（版本寫在 `.nvmrc`）。
+需要 Node.js 24.15 以上的 24 版（版本寫在 `.nvmrc`）。
 
 ```
 npm ci

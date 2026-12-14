@@ -5,11 +5,19 @@ import { useRegisterSW } from 'virtual:pwa-register/react'
 export function useAppUpdate() {
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined)
   const {
-    needRefresh: [hasUpdate],
+    needRefresh: [hasUpdate, setHasUpdate],
     updateServiceWorker,
   } = useRegisterSW({
     onRegisteredSW: (_url, registration) => {
       registrationRef.current = registration
+      // 套件只通知第一次發現的新版，那次下載失敗、之後重試成功時不會再通知
+      registration?.addEventListener('updatefound', () => {
+        const worker = registration.installing
+        worker?.addEventListener('statechange', () => {
+          // 沒有 controller 代表第一次安裝，不是更新
+          if (worker.state === 'installed' && navigator.serviceWorker.controller) setHasUpdate(true)
+        })
+      })
     },
     onRegisterError: (error) => console.error('service worker 註冊失敗', error),
   })
@@ -25,6 +33,11 @@ export function useAppUpdate() {
   }, [])
 
   const applyUpdate = () => {
+    // 其他視窗已經換上新版，這裡只需要重新整理
+    if (!registrationRef.current?.waiting) {
+      window.location.reload()
+      return
+    }
     // 第一次開啟 App 的頁面，套件不會在更新後重新整理，所以自己監聽
     navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), {
       once: true,
