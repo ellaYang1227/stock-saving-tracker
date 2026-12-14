@@ -17,6 +17,7 @@
     "lint:css:fix": "stylelint \"src/**/*.css\" --fix"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
     "@tanstack/react-query": "^5.108.7",
     "echarts": "^6.1.0",
     "react": "^19.3.1",
