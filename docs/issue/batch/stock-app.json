@@ -1,0 +1,508 @@
+{
+  "repo": "ellaYang1227/stock-saving-tracker",
+  "dir": "..",
+  "source": "存股 App 原型故事地圖",
+  "milestones": [
+    {
+      "title": "Phase 1 · MVP",
+      "description": "最小可行產品：記帳、成本損益、股利、查詢、月領試算、資料同步"
+    },
+    {
+      "title": "Phase 2",
+      "description": "進階分析、定期定額、通知、報表、多語系、美股與跨市場"
+    },
+    {
+      "title": "Phase 3",
+      "description": "加值功能：CSV 匯入、回測延伸、稅務與匯差分析"
+    }
+  ],
+  "epics": [
+    {
+      "key": "E0",
+      "name": "專案基礎建設",
+      "file": "epic-e0.md",
+      "issues": [
+        {
+          "file": "issue-us-0-1.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-0-2.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-0-3.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E1",
+      "name": "帳號與引導",
+      "file": "epic-e1.md",
+      "issues": [
+        {
+          "file": "issue-us-1-1.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-1-4.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-1-2.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-1-3.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E2",
+      "name": "持股與交易",
+      "file": "epic-e2.md",
+      "issues": [
+        {
+          "file": "issue-us-2-1.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-2.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-4.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-3.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-5.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-7.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-8.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-12.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-14.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-13.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-6.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-2-9.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E3",
+      "name": "股利與現金流",
+      "file": "epic-e3.md",
+      "issues": [
+        {
+          "file": "issue-us-3-1.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-3-2.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-3-3.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-3-4.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-3-5.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-3-7.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-3-6.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-3-8.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E4",
+      "name": "選股與研究",
+      "file": "epic-e4.md",
+      "issues": [
+        {
+          "file": "issue-us-4-1.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-4-3.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-4-2.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-4-5.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-4-6.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-4-7.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-4-8.md",
+          "priority": "S",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E5",
+      "name": "目標與試算",
+      "file": "epic-e5.md",
+      "issues": [
+        {
+          "file": "issue-us-5-1.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-5-2.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-5-3.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-5-4.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E6",
+      "name": "通知提醒",
+      "file": "epic-e6.md",
+      "issues": [
+        {
+          "file": "issue-us-6-1.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-6-2.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-6-3.md",
+          "priority": "S",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-6-5.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-6-4.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E7",
+      "name": "報表與稅務",
+      "file": "epic-e7.md",
+      "issues": [
+        {
+          "file": "issue-us-7-1.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-7-3.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-7-2.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E8",
+      "name": "資料同步",
+      "file": "epic-e8.md",
+      "issues": [
+        {
+          "file": "issue-us-8-1.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-8-2.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-8-3.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E9",
+      "name": "設定與安全",
+      "file": "epic-e9.md",
+      "issues": [
+        {
+          "file": "issue-us-9-4.md",
+          "priority": "M",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-9-1.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-9-2.md",
+          "priority": "S",
+          "milestone": "Phase 1 · MVP",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-9-5.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-9-3.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E10",
+      "name": "多幣別與匯率",
+      "file": "epic-e10.md",
+      "issues": [
+        {
+          "file": "issue-us-10-1.md",
+          "priority": "M",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-10-2.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-10-3.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-10-4.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E11",
+      "name": "美股股利稅務",
+      "file": "epic-e11.md",
+      "issues": [
+        {
+          "file": "issue-us-11-1.md",
+          "priority": "M",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-11-2.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-11-3.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-11-4.md",
+          "priority": "S",
+          "milestone": "Phase 3",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-11-5.md",
+          "priority": "S",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    },
+    {
+      "key": "E12",
+      "name": "跨市場配置",
+      "file": "epic-e12.md",
+      "issues": [
+        {
+          "file": "issue-us-12-1.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-12-2.md",
+          "priority": "S",
+          "milestone": "Phase 2",
+          "type": "feature"
+        },
+        {
+          "file": "issue-us-12-3.md",
+          "priority": "C",
+          "milestone": "Phase 3",
+          "type": "feature"
+        }
+      ]
+    }
+  ]
+}
