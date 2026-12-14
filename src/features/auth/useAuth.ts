@@ -11,9 +11,13 @@ export function useAuth() {
 
   useEffect(() => {
     if (!supabase) return
-    const { data } = supabase.auth.onAuthStateChange((_event, session) => setUser(session?.user ?? null))
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      setUser(session?.user ?? null)
+      // 在其他分頁登出或登入過期時也要清除，避免下一個登入的人看到前一個人的資料
+      if (event === 'SIGNED_OUT') queryClient.clear()
+    })
     return () => data.subscription.unsubscribe()
-  }, [])
+  }, [queryClient])
 
   const signIn = async () => {
     if (!supabase) return
@@ -33,8 +37,6 @@ export function useAuth() {
     // 只登出這台裝置
     const { error } = await supabase.auth.signOut({ scope: 'local' })
     if (error) throw error
-    // 避免下一個登入的人看到前一個人的資料
-    queryClient.clear()
   }
 
   return { isConfigured: supabase !== null, isLoading: user === undefined, user: user ?? null, signIn, signOut }
