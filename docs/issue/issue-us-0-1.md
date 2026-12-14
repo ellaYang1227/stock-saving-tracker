@@ -1,5 +1,5 @@
 # US-0.1 前端專案骨架與部署
-> github-issue: 未發布
+> github-issue: https://github.com/ellaYang1227/stock-saving-tracker/issues/5
 > 規劃：優先級 Must（M）｜Epic E0 專案基礎建設｜里程碑 Phase 1 · MVP
 
 ## 來源

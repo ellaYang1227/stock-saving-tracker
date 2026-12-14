@@ -1,5 +1,5 @@
 # E0 專案基礎建設
-> github-issue: 未發布
+> github-issue: https://github.com/ellaYang1227/stock-saving-tracker/issues/4
 
 ## 來源
 

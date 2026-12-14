@@ -1,5 +1,5 @@
 # US-0.3 排程框架與 CI
-> github-issue: 未發布
+> github-issue: https://github.com/ellaYang1227/stock-saving-tracker/issues/7
 > 規劃：優先級 Must（M）｜Epic E0 專案基礎建設｜里程碑 Phase 1 · MVP
 
 ## 來源
