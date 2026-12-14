@@ -1,0 +1,40 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-primary: var(--primary);
+}
+
+/* 顏色取自原型；手動切換深淺色由 US-9.3 處理，這裡先跟隨系統 */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f3f6fb;
+  --ink: #0b1220;
+  --mute: #55607a;
+  --line: rgb(47 107 255 / 18%);
+  --accent: #1f55e0;
+
+  /* 主要按鈕底色，配白字；深淺色共用 */
+  --primary: #1e3a8a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #070a12;
+    --ink: #e8eef8;
+    --mute: #8e9ab3;
+    --line: rgb(148 180 255 / 18%);
+    --accent: #7dd3fc;
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
