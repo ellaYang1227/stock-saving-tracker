@@ -1,0 +1,23 @@
+# 環境變數
+.env
+.env.*
+!.env.example
+
+# 相依套件
+node_modules/
+
+# 建置輸出
+dist/
+dev-dist/
+coverage/
+*.local
+*.tsbuildinfo
+
+# Supabase 本機暫存
+supabase/.branches/
+supabase/.temp/
+
+# 日誌與系統檔
+*.log
+.DS_Store
+Thumbs.db
