@@ -3,3 +3,7 @@ project_id = "stock-saving-tracker"
 
 [auth]
 site_url = "http://localhost:5173"
+
+# 呼叫者用 x-cron-secret 驗證，不是登入使用者，所以不檢查 JWT
+[functions.scheduler]
+verify_jwt = false

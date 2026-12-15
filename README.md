@@ -57,6 +57,35 @@ TypeScript 停在 6.0：檢查工具（typescript-eslint）還不支援 7，支�
 
 新增資料表時，要一併啟用 RLS、寫出 policy 與 `grant`，並在 `supabase/tests/` 補測試。
 
+## 排程
+
+每天定時執行的工作（之後抓股價、匯率）。Supabase Cron 為主，GitHub Actions 備援；時段與規則見 `docs/issue/issue-us-0-3.md`。
+
+| 位置 | 內容 |
+|---|---|
+| `supabase/functions/scheduler` | 排程的進入點（Edge Function），各工作的抓取邏輯在這裡實作 |
+| `supabase/migrations/*_create_scheduler.sql` | 執行紀錄表 `job_runs`、Cron 時段（UTC）、90 天清理 |
+| `.github/workflows/scheduler-backup.yml` | 備援：各時段後約 30 分鐘檢查，沒成功就補跑；仍失敗時通知 Discord |
+
+| 指令 | 用途 |
+|---|---|
+| `npx supabase functions serve --env-file <檔案>` | 在本機執行排程程式，檔案內放 `CRON_SECRET=<測試用的值>` |
+| `npx supabase functions deploy scheduler` | 部署到正式專案 |
+
+排程密碼 `CRON_SECRET` 放在三個地方，值相同，不進 repo：
+
+| 位置 | 設定方式 |
+|---|---|
+| GitHub Secrets | repo 的 Settings → Secrets and variables → Actions |
+| Edge Function secrets | `npx supabase secrets set --env-file <檔案>` |
+| Supabase Vault | 名稱 `cron_secret`；另存 `project_url`（專案網址），Cron 呼叫時讀取 |
+
+GitHub 的手動補跑：Actions → scheduler-backup → Run workflow。
+
+## 自動檢查
+
+每個 PR 與推送到 `main` 時，`.github/workflows/ci.yml` 執行 lint、型別檢查與建置，以及資料庫權限測試。`main` 有分支保護：檢查沒過不能合併，管理員也一樣。
+
 ## 資料夾
 
 | 位置 | 內容 |
