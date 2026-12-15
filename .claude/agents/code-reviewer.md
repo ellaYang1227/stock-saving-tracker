@@ -22,7 +22,7 @@ tools: Read, Grep, Glob, Bash
 
 1. PR 描述「相關 issue」對應的 `docs/issue/issue-*.md`：驗收條件、規則或規格、已確認、不在本次範圍
 2. `README.md`、`CLAUDE.md`
-3. 畫面：`docs/design/ui-rules.md` 與「存股 App 原型」（https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2）
+3. 畫面：`docs/design/ui-rules.md` 與「存股小帳本原型」（https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2）
 4. 派工時提供的已定案事項
 
 來源互相矛盾、或沒寫清楚的列在「❓ 需要說明」，不自行認定。

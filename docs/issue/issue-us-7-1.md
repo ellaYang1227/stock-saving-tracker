@@ -4,7 +4,7 @@
 
 ## 來源
 
-- 存股 App 原型故事地圖 US-7.1（畫面「報表與稅務」）：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 存股小帳本原型故事地圖 US-7.1（畫面「報表與稅務」）：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - 內文：github-issue-batch 建立的骨架，開始處理前用 github-issue 補齊
 
 ## 功能說明

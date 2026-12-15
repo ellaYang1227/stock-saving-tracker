@@ -4,7 +4,7 @@
 
 ## 來源
 
-- 畫面、色彩、按鈕系統與深淺色以「存股 App 原型」為準：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 畫面、色彩、按鈕系統與深淺色以「存股小帳本原型」為準：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - 顏色與字型的變數在 `src/index.css`（取自原型），程式只用變數，不寫色碼
 - 原型和這份規則不一致時，先問 Ella，不自行決定
 

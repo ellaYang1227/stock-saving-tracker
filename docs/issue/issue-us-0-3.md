@@ -4,7 +4,7 @@
 
 ## 來源
 
-- 存股 App 原型故事地圖 US-0.3：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 存股小帳本原型故事地圖 US-0.3：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - [#6 US-0.2](https://github.com/ellaYang1227/stock-saving-tracker/issues/6)：免費專案閒置約 7 天會被暫停，由本卡定期呼叫避免
 - 官方文件（2026-12-15 查閱）：[Supabase Cron](https://supabase.com/docs/guides/cron)、[Scheduling Edge Functions](https://supabase.com/docs/guides/functions/schedule-functions)、[Edge Function secrets](https://supabase.com/docs/guides/functions/secrets)、[GitHub Actions schedule](https://docs.github.com/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)、[Protected branches](https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 - 依據版本：main `dcfb116`

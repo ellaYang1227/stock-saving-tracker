@@ -3,7 +3,7 @@
 
 ## 來源
 
-- 存股 App 原型故事地圖 E7：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 存股小帳本原型故事地圖 E7：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 
 ## 功能說明
 

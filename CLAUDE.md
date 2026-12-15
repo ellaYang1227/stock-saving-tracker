@@ -5,7 +5,7 @@
 ## 需求來源
 
 - 每張功能卡的規格在 `docs/issue/issue-us-*.md`（驗收條件、已確認、待確認）；決定過的事記在 `docs/issue/batch/stock-app-規格紀錄.md`，新的決定要補一筆並寫日期
-- 畫面以「存股 App 原型」為準：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 畫面以「存股小帳本原型」為準：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - 介面規則在 `docs/design/ui-rules.md`
 
 ## 切版
