@@ -1,8 +1,9 @@
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(14);
+select plan(15);
 
 select ok((select relrowsecurity from pg_class where oid = 'public.job_runs'::regclass), 'job_runs 啟用 RLS');
+select ok(has_table_privilege('service_role', 'public.job_runs', 'INSERT, UPDATE, SELECT'), '後端有明確的讀寫權限');
 
 -- 排程時段（UTC），對照 docs/issue/issue-us-0-3.md〈排程時段〉
 select results_eq(
