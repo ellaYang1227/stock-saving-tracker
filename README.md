@@ -1,112 +1,276 @@
 # stock-saving-tracker
 
-存股小帳本，React + Supabase PWA
+存股小帳本：在手機上記錄台股、美股存股的買賣、股利與資產變化的 PWA，給自己長期存股用。
 
-## 技術
+React＋TypeScript＋Vite 的單頁 App，資料存在 Supabase（Postgres＋RLS，Google 登入），每天由 Supabase Cron 抓股價與匯率，部署在 Cloudflare Pages。
 
-React、TypeScript、Vite、Tailwind CSS、React Router、TanStack Query、Apache ECharts、vite-plugin-pwa，部署在 Cloudflare Pages。
+| | 預覽 | 正式站 |
+|---|---|---|
+| 站台 | 每個 PR 自動產生，網址在 PR 的 Cloudflare Pages 檢查 | https://stock-saving-tracker.pages.dev |
+| 部署分支 | PR 的分支 | `main` |
+| 自動檢查 | [GitHub Actions](https://github.com/ellaYang1227/stock-saving-tracker/actions) | 同左 |
+| 後端 | 本機 Supabase（Docker），或 `.env.local` 指定的專案 | Supabase 正式專案 |
 
-## 本機開發
+---
 
-需要 Node.js 24.15 以上的 24 版（版本寫在 `.nvmrc`）。
+## 目錄
 
-```
+- [快速開始](#快速開始)
+- [開發指令](#開發指令)
+- [專案結構](#專案結構)
+- [推送前檢查](#推送前檢查)
+- [測試](#測試)
+- [環境變數](#環境變數)
+- [CI / CD 與部署](#ci--cd-與部署)
+- [核心機制](#核心機制)
+- [疑難排解](#疑難排解)
+- [技術棧](#技術棧)
+- [相關文件](#相關文件)
+
+## 快速開始
+
+### 環境需求
+
+- Node.js 24.15 以上的 24 版（`.nvmrc`、`package.json` 的 `engines`；CI 用 Node 24）
+- Docker Desktop：只有要跑本機 Supabase（資料庫、權限測試、排程程式）時需要
+
+### 安裝與啟動
+
+```bash
+### 1. 取得專案與安裝（一次性；請確認每一步成功再往下）
+git clone https://github.com/ellaYang1227/stock-saving-tracker.git
+cd stock-saving-tracker
 npm ci
+cp .env.example .env.local   # 填值方式見「環境變數」；不填也能啟動，但不能登入
+
+### 2. 啟動（日常使用）
 npm run dev
 ```
 
-打開終端機顯示的網址（預設 http://localhost:5173）。
+開發伺服器在 http://localhost:5173 ，連的是 `.env.local` 指定的 Supabase 專案。開發模式不啟用 service worker，要測 PWA 用 `npm run preview`。
 
-### 環境變數
+## 開發指令
 
-把 `.env.example` 複製成 `.env.local` 再填值；`.env.local` 不進版控。不填也能執行，但不能登入。值在 Supabase 專案的 Connect 或 Settings → API Keys。
-
-| 名稱 | 用途 |
-|---|---|
-| `VITE_SUPABASE_URL` | Supabase 專案網址 |
-| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase 公開金鑰（`sb_publishable_` 開頭） |
-
-`VITE_` 開頭的值會打包進網頁，任何人都看得到，不要放 `sb_secret_` 開頭的機密金鑰。
-
-### 指令
+### 開發與建置
 
 | 指令 | 用途 |
 |---|---|
 | `npm run dev` | 開發伺服器（不啟用 service worker） |
-| `npm run build` | 型別檢查並建置到 `dist/` |
-| `npm run preview` | 在本機執行建置結果，可測 PWA |
-| `npm run lint` | 用 ESLint 檢查程式碼；`npm run lint:fix` 自動修正 |
-| `npm run lint:css` | 用 Stylelint 檢查樣式；`npm run lint:css:fix` 自動修正 |
-| `npm run icons` | 修改 `docs/design/` 的圖示後，重新產生 `public/icons/` |
+| `npm run build` | **推送前必跑**：TypeScript 型別檢查後建置到 `dist/` |
+| `npm run preview` | 在本機執行建置結果，測 PWA 安裝與更新提示 |
+| `npm run icons` | 改了 `docs/design/` 的圖示後，重新產生 `public/icons/` |
 
-TypeScript 停在 6.0：檢查工具（typescript-eslint）還不支援 7，支援後再升級。
-
-## 資料庫
-
-資料表結構在 `supabase/migrations/`，不要在 Supabase 網頁上直接改。本機測試需要 Docker。
+### 程式碼與樣式檢查
 
 | 指令 | 用途 |
 |---|---|
-| `npx supabase start`、`npx supabase stop` | 啟動、停止本機的 Supabase |
+| `npm run lint` | **推送前必跑**：ESLint 檢查，有警告也算失敗 |
+| `npm run lint:fix` | ESLint 自動修正 |
+| `npm run lint:css` | **推送前必跑**：Stylelint 檢查 `src/` 的 CSS |
+| `npm run lint:css:fix` | Stylelint 自動修正 |
+
+### 本機 Supabase
+
+| 指令 | 用途 |
+|---|---|
+| `npx supabase start` | 啟動本機 Supabase（第一次要下載映像檔） |
+| `npx supabase stop` | 停止本機 Supabase |
+| `npx supabase db reset` | 從空的資料庫重新套用全部 migration；新增 migration 後用這個，`start` 不會套用 |
+| `npx supabase test db` | **改到 `supabase/` 時推送前必跑**：執行 `supabase/tests/` 的權限測試 |
 | `npx supabase migration new <名稱>` | 新增一個 migration 檔 |
-| `npx supabase db reset` | 在本機從頭套用全部 migration |
-| `npx supabase test db` | 執行 `supabase/tests/` 的權限測試 |
-| `npx supabase gen types typescript --local --schema public > src/lib/database.types.ts` | 資料表改變後，重新產生前端用的型別（用 Git Bash 執行） |
+| `npx supabase gen types typescript --local --schema public > src/lib/database.types.ts` | 資料表改變後重新產生前端型別（用 Git Bash 執行） |
+
+### 排程程式與正式專案
+
+| 指令 | 用途 |
+|---|---|
+| `npx supabase functions serve` | 在本機執行排程程式，讀 `supabase/functions/.env` 的 `CRON_SECRET`（自己取一個測試用的值） |
 | `npx supabase login`、`npx supabase link` | 登入並連結正式專案，每台電腦做一次 |
 | `npx supabase db push --remote` | 把新的 migration 套用到正式專案 |
+| `npx supabase functions deploy scheduler --no-verify-jwt` | 部署排程程式到正式專案 |
 
-新增資料表時，要一併啟用 RLS、寫出 policy 與 `grant`，並在 `supabase/tests/` 補測試。
+## 專案結構
 
-## 排程
+```
+stock-saving-tracker/
+├── .claude/
+│   ├── agents/code-reviewer.md   # PR 審查標準
+│   └── settings.json             # 專案啟用的 Claude Code plugin
+├── .github/workflows/            # GitHub Actions（見「CI / CD 與部署」）
+├── docs/
+│   ├── code-review/              # PR 審查完整版（不進版控）
+│   ├── design/                   # 介面規則與 App 圖示原始檔
+│   └── issue/                    # 功能卡規格；batch/ 放批次清單與規格紀錄，archive/ 放已完成的
+├── public/icons/                 # 由 npm run icons 產生，請勿手改
+├── scripts/                      # 開發用的 Node 腳本
+├── src/
+│   ├── app/                      # App 進入點、版面、分頁與路由
+│   ├── components/               # 跨功能共用的元件
+│   ├── features/<功能>/          # 一個功能一個資料夾，放它的畫面、hook 與邏輯
+│   ├── lib/                      # 跨功能共用的工具與設定；database.types.ts 由指令產生，請勿手改
+│   ├── pages/                    # 還沒歸到功能的頁面
+│   ├── index.css                 # Tailwind 進入點與顏色變數
+│   ├── main.tsx                  # 把 App 掛到 #root
+│   └── vite-env.d.ts             # Vite 與環境變數的型別
+├── supabase/
+│   ├── functions/                # Edge Functions，一個資料夾一支
+│   ├── migrations/               # 資料庫結構，只透過這裡改
+│   ├── tests/                    # pgTAP 權限測試
+│   └── config.toml               # 本機 Supabase 與 Edge Function 設定
+├── .env.example                  # 環境變數範本（進版控）
+├── .env.local                    # 自己的環境變數（不進版控）
+├── .gitignore
+├── .nvmrc                        # Node 版本
+├── CLAUDE.md                     # 給 Claude Code 的專案規則（設計、表單、資料庫、流程）
+├── eslint.config.js              # ESLint 設定
+├── index.html                    # Vite 的 HTML 進入點
+├── package.json
+├── package-lock.json
+├── README.md
+├── stylelint.config.js           # Stylelint 設定
+├── tsconfig.json                 # TypeScript 專案參照
+├── tsconfig.app.json             # 瀏覽器端 TypeScript 設定（src/）
+├── tsconfig.node.json            # 建置工具 TypeScript 設定（vite.config.ts）
+└── vite.config.ts                # Vite、Tailwind、PWA 建置設定
+```
 
-每天定時執行的工作（之後抓股價、匯率）。Supabase Cron 為主，GitHub Actions 備援；時段與規則見 `docs/issue/issue-us-0-3.md`。
+`dist/`、`node_modules/`、`supabase/.temp/` 是產生的檔案，不進版控。
+
+## 推送前檢查
+
+```bash
+npm run lint
+npm run lint:css
+npm run build
+npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
+```
+
+- 沒有 pre-commit hook，以上都不會自動跑；CI 會跑同樣的檢查，沒過不能合併
+- 新增資料表時，在同一個 migration 啟用 RLS、寫 policy，並 `grant` 給需要的角色（含 `service_role`），在 `supabase/tests/` 補測試。正式專案不會自動授權，本機會，漏寫只有正式環境才會壞
+- 新增 migration 後跑 `npx supabase db reset`，`start` 不會套用新的 migration
+- 改了資料表要重新產生 `src/lib/database.types.ts`
+
+## 測試
+
+| 範圍 | 現況 |
+|---|---|
+| 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
+| 前端元件與邏輯 | ❌ 還沒有測試框架，等第一個有計算邏輯的功能卡（例如手續費、損益）再決定 |
+| 端對端（實際操作畫面） | ❌ 目前在 PR 審查時用瀏覽器實測 |
+| 排程程式（Edge Function） | ❌ 沒有自動測試，在本機用 `functions serve` 以 curl 實測 |
+
+權限測試一個主題一個檔，命名 `<主題>.test.sql`。本機的 Supabase 預設會自動授權，抓不到正式環境漏寫 `grant` 的問題，改善見 issue #19。
+
+## 環境變數
+
+### 前端（`.env.local`）
+
+| 名稱 | 說明 | 必填 |
+|---|---|---|
+| `VITE_SUPABASE_URL` | Supabase 專案網址 | 要登入時必填 |
+| `VITE_SUPABASE_PUBLISHABLE_KEY` | Supabase 公開金鑰（`sb_publishable_` 開頭） | 要登入時必填 |
+
+值在 Supabase 專案的 Connect 或 Settings → API Keys。`VITE_` 開頭的值會打包進網頁，任何人都看得到，不要放 `sb_secret_` 開頭的機密金鑰。
+
+| 檔案 | 用途 | 進版控 |
+|---|---|---|
+| `.env.example` | 範本，只有名稱 | 是 |
+| `.env.local` | 自己的值 | 否 |
+| `supabase/functions/.env` | 本機執行排程程式用的測試密碼 | 否 |
+
+### 排程與通知
+
+| 名稱 | 放在哪裡 | 說明 |
+|---|---|---|
+| `CRON_SECRET` | GitHub Secrets、Edge Function secrets、Supabase Vault（名稱 `cron_secret`） | 排程密碼，三處的值相同 |
+| `project_url` | Supabase Vault | 正式專案網址，Cron 呼叫排程程式時讀取 |
+| `DISCORD_WEBHOOK_URL` | GitHub Secrets | 排程失敗與 PR 狀態通知；沒設時不通知 |
+| `PROJECT_NAME` | GitHub Actions 變數 | Discord 通知第一行的專案名稱；沒設時只寫 repo 名稱 |
+
+GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Function secrets 在 Supabase 網頁的 Edge Functions → Secrets；Vault 在 SQL Editor 用 `vault.create_secret` 建立。
+
+## CI / CD 與部署
+
+| 工作流程 | 觸發 | 做什麼 | 失敗時 |
+|---|---|---|---|
+| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置 | 不能合併 |
+| `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
+| Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
+| `scheduler-backup.yml` | 每天各排程時段後約 30 分鐘、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord | 不影響合併 |
+| `discord-notify.yml` | PR、issue 的標籤改變 | PR 審核完成、issue 需協助時通知 Discord | 不影響合併 |
+
+- `main` 有分支保護：上面兩項 CI 檢查沒過不能合併，管理員也一樣；不要求審核人數
+- **合併到 `main` 就自動部署正式站，沒有人工確認關卡**
+- 資料庫 migration 與排程程式**不會**自動部署，合併後要自己執行 `db push --remote` 與 `functions deploy`（見「開發指令」）
+
+Cloudflare Pages 的設定：Project name `stock-saving-tracker`（不能改名，Passkey 綁這個網域）、Build command `npm run build`、Build output directory `dist`；環境變數同「前端」表，Production 與 Preview 都要設。
+
+## 核心機制
+
+### 資料權限
+
+每張資料表都開 RLS，使用者只讀寫自己的資料；前端用公開金鑰，靠 RLS 擋。排程程式用 service role 寫入，只在 Edge Function 裡使用。
+
+### 排程
+
+每天定時抓股價、匯率。Supabase Cron 為主，GitHub Actions 備援；時段與規則見 `docs/issue/issue-us-0-3.md`。
 
 | 位置 | 內容 |
 |---|---|
-| `supabase/functions/scheduler` | 排程的進入點（Edge Function），各工作的抓取邏輯在這裡實作 |
+| `supabase/functions/scheduler` | 排程進入點，各工作的抓取邏輯在這裡實作 |
 | `supabase/migrations/*_create_scheduler.sql` | 執行紀錄表 `job_runs`、Cron 時段（UTC）、90 天清理 |
-| `.github/workflows/scheduler-backup.yml` | 備援：各時段後約 30 分鐘檢查，沒成功就補跑；仍失敗時通知 Discord |
+| `.github/workflows/scheduler-backup.yml` | 備援補跑與失敗通知 |
 
-| 指令 | 用途 |
+- 每個工作每天一筆紀錄，當天已經成功的不會重跑
+- 手動補跑：Actions → scheduler-backup → Run workflow，選工作；勾「測試失敗通知」會故意用錯的密碼，確認 Discord 收得到（不寫入紀錄）
+
+### PWA 更新
+
+service worker 用「提示更新」：有新版時顯示提示，使用者按了才重新整理，填寫中的資料不會被打斷。
+
+### 圖表
+
+ECharts 只從 `src/lib/echarts.ts` 引入用到的圖表類型，`src/components/EChart.tsx` 以 `React.lazy` 載入；新的圖表類型在 `echarts.ts` 註冊。
+
+## 疑難排解
+
+| 症狀 | 原因 | 處理 |
+|---|---|---|
+| 正式環境寫入資料表回「permission denied for table …」，本機正常 | 正式專案不會自動授權新資料表，本機會 | 新增 migration 明確 `grant` 給該角色，再 `db push --remote` |
+| `npx supabase start` 找不到 postgrest 映像檔 | `supabase/.temp/rest-version` 記錄了正式專案的版本，本機拉不到對應的映像檔 | 暫時把 `supabase/.temp/rest-version` 移到別處再啟動，用完放回 |
+| 新的 migration 在本機沒有生效 | `supabase start` 不會套用新的 migration | `npx supabase db reset` |
+| 手動觸發 GitHub workflow 回 404 | workflow 檔還不在 `main` | 合併到 `main` 之後才能手動觸發 |
+| 正式站重新整理子頁面變成 404 | 根目錄有 `404.html`，Cloudflare Pages 改用它而不是單頁 App 的備援 | 不要在根目錄放 `404.html` |
+
+## 技術棧
+
+| 領域 | 選型 | 備註 |
+|---|---|---|
+| 介面框架 | React | |
+| 型別 | TypeScript | 停在 6.0：typescript-eslint 還不支援 7 |
+| 建置 | Vite | |
+| 樣式 | Tailwind CSS | 顏色用 `src/index.css` 的變數，取自原型 |
+| 路由 | React Router | |
+| 伺服器資料 | TanStack Query | 伺服器資料不複製到 `useState` |
+| 表單 | React Hook Form＋Zod | US-1.4 起使用；驗證規則前端與 Edge Function 共用 |
+| 圖表 | Apache ECharts | 按需引入、延遲載入 |
+| PWA | vite-plugin-pwa | 提示更新 |
+| 後端與登入 | Supabase | Postgres＋RLS、Google 登入、Edge Functions、Cron、Vault |
+| 程式碼檢查 | ESLint | |
+| 樣式檢查 | Stylelint | |
+| 部署 | Cloudflare Pages | |
+
+版本以 `package.json` 為準。
+
+## 相關文件
+
+| 文件 | 位置 |
 |---|---|
-| `npx supabase functions serve --env-file <檔案>` | 在本機執行排程程式，檔案內放 `CRON_SECRET=<測試用的值>` |
-| `npx supabase functions deploy scheduler` | 部署到正式專案 |
+| 功能規格（每張功能卡） | `docs/issue/` |
+| 規格紀錄（決定過的事） | `docs/issue/batch/stock-app-規格紀錄.md` |
+| 介面規則 | `docs/design/ui-rules.md` |
+| 畫面原型 | https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2 |
+| 功能清單與進度 | [GitHub Issues](https://github.com/ellaYang1227/stock-saving-tracker/issues) |
+| 開發規範（git、PR、前端標準，私人 repo） | https://github.com/ellaYang1227/ellayang-claude-toolkit |
 
-排程密碼 `CRON_SECRET` 放在三個地方，值相同，不進 repo：
-
-| 位置 | 設定方式 |
-|---|---|
-| GitHub Secrets | repo 的 Settings → Secrets and variables → Actions |
-| Edge Function secrets | `npx supabase secrets set --env-file <檔案>` |
-| Supabase Vault | 名稱 `cron_secret`；另存 `project_url`（專案網址），Cron 呼叫時讀取 |
-
-GitHub 的手動補跑：Actions → scheduler-backup → Run workflow。
-
-## 自動檢查
-
-每個 PR 與推送到 `main` 時，`.github/workflows/ci.yml` 執行 lint、型別檢查與建置，以及資料庫權限測試。`main` 有分支保護：檢查沒過不能合併，管理員也一樣。
-
-## 資料夾
-
-| 位置 | 內容 |
-|---|---|
-| `src/app` | App 進入點、版面、分頁與路由 |
-| `src/pages` | 頁面 |
-| `src/features/<功能>` | 各功能的畫面與邏輯（開始做功能卡時建立） |
-| `src/components`、`src/lib` | 共用元件與工具 |
-
-圖表用 `src/components/EChart.tsx`，以 `React.lazy` 載入；新的圖表類型在 `src/lib/echarts.ts` 註冊。
-
-## 部署
-
-Cloudflare Pages 連接這個 repo：合併到 `main` 自動部署正式站 https://stock-saving-tracker.pages.dev ，每個 PR 有自己的預覽網址。
-
-| 設定 | 值 |
-|---|---|
-| Project name | `stock-saving-tracker`（不能改名，Passkey 綁這個網域） |
-| Production branch | `main` |
-| Build command | `npm run build` |
-| Build output directory | `dist` |
-| 環境變數 | 同上表，Production 與 Preview 都要設 |
-
-根目錄不要放 `404.html`，否則重新整理子頁面會變成 404。
+沒有共用測試帳號，用自己的 Google 帳號登入。

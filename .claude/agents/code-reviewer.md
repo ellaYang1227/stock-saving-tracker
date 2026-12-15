@@ -21,8 +21,9 @@ tools: Read, Grep, Glob, Bash
 依序讀，對照實作：
 
 1. PR 描述「相關 issue」對應的 `docs/issue/issue-*.md`：驗收條件、規則或規格、已確認、不在本次範圍
-2. `README.md`
-3. 派工時提供的已定案事項
+2. `README.md`、`CLAUDE.md`
+3. 畫面：`docs/design/ui-rules.md` 與「存股 App 原型」（https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2）
+4. 派工時提供的已定案事項
 
 來源互相矛盾、或沒寫清楚的列在「❓ 需要說明」，不自行認定。
 
@@ -61,6 +62,7 @@ tools: Read, Grep, Glob, Bash
 - 寬 360px 沒有整頁水平捲軸；內容沒有被底部分頁列、瀏海或手勢列遮住
 - 點擊區域至少 44×44px；輸入框字級至少 16px（iPhone 不會自動放大）
 - 深色與淺色都看得清楚，一般文字對比至少 4.5:1；顏色用 `src/index.css` 的變數
+- 畫面符合 `docs/design/ui-rules.md` 與原型：間距、焦點樣式、按鈕、分組照規則；沒有行內樣式、沒有寫死的色碼；顏色和原型不同時，要有 Ella 確認過的紀錄（規格紀錄或 issue 的〈已確認〉），沒有就列 🟡
 - manifest、圖示、service worker 的改動不會讓已安裝的使用者停在舊版，也不會在填寫中重新整理
 - 不在根目錄放 `404.html`（Cloudflare Pages 的子頁面會失效）
 - 使用者資料與登入回應不被 service worker 快取
