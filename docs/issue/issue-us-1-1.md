@@ -4,7 +4,7 @@
 
 ## 來源
 
-- 存股 App 原型故事地圖 US-1.1（畫面「登入」）：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 存股小帳本 原型故事地圖 US-1.1（畫面「登入」）：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - #6（US-0.2）實測：Google 登入畫面與通知信顯示 Supabase 的網域，看不懂
 - [Login with Google](https://supabase.com/docs/guides/auth/social-login/auth-google)、[Google 登入品牌規範](https://developers.google.com/identity/branding-guidelines)、[OpenID Connect 參考](https://developers.google.com/identity/openid-connect/reference)、[Manage OAuth App Branding](https://support.google.com/cloud/answer/15549049)（2026-12-14 查閱）
 - 內文：github-issue-batch 建立的骨架，開始處理前用 github-issue 補齊

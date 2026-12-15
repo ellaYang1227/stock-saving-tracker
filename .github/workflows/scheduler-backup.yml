@@ -18,6 +18,10 @@ on:
         type: choice
         options: [tw-close, tw-retry, us-close, us-retry, fx]
         default: fx
+      test_failure:
+        description: 測試失敗通知（故意送錯的排程密碼，確認 Discord 收得到；不會寫入紀錄）
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -36,6 +40,7 @@ jobs:
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
           SCHEDULE: ${{ github.event.schedule }}
           INPUT_JOB: ${{ inputs.job }}
+          TEST_FAILURE: ${{ inputs.test_failure }}
         run: |
           case "$SCHEDULE" in
             '0 7 * * *') JOB=tw-close ;;
@@ -46,6 +51,10 @@ jobs:
             *) JOB="$INPUT_JOB" ;;
           esac
           echo "job=$JOB" >> "$GITHUB_OUTPUT"
+          if [ "$TEST_FAILURE" = true ]; then
+            echo "測試失敗通知：改用錯誤的排程密碼"
+            CRON_SECRET=test-failure-wrong-secret
+          fi
           if [ -z "$CRON_SECRET" ]; then
             echo "沒有設定 CRON_SECRET，略過"
             exit 0
@@ -69,6 +78,7 @@ jobs:
           PROJECT: ${{ vars.PROJECT_NAME }}
           JOB: ${{ steps.run.outputs.job }}
           DETAIL: ${{ steps.run.outputs.detail }}
+          TEST_FAILURE: ${{ inputs.test_failure }}
           LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [ -z "$WEBHOOK" ]; then
@@ -79,7 +89,11 @@ jobs:
           if [ -n "$PROJECT" ]; then
             SOURCE="${PROJECT}（${SOURCE}）"
           fi
-          TEXT=$(printf '%s\n排程失敗：%s（備援補跑後仍失敗）\n%s\n%s' "$SOURCE" "$JOB" "${DETAIL:-連不到 Supabase}" "$LINK")
+          TITLE="排程失敗：$JOB（備援補跑後仍失敗）"
+          if [ "$TEST_FAILURE" = true ]; then
+            TITLE="【測試】$TITLE"
+          fi
+          TEXT=$(printf '%s\n%s\n%s\n%s' "$SOURCE" "$TITLE" "${DETAIL:-連不到 Supabase}" "$LINK")
           jq -n --arg c "$TEXT" '{content: $c, allowed_mentions: {parse: []}}' \
             | curl -sS --fail -H 'Content-Type: application/json' -d @- "$WEBHOOK" > /dev/null
           echo "已通知：$JOB"

@@ -4,7 +4,7 @@
 
 ## 來源
 
-- 存股 App 原型故事地圖 US-1.4（畫面「設定」）：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 存股小帳本 原型故事地圖 US-1.4（畫面「設定」）：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - 內文：github-issue-batch 建立的骨架，開始處理前用 github-issue 補齊
 
 ## 功能說明
@@ -17,3 +17,7 @@
 - [ ] AC2 折扣方式可選當下扣或月底退；月底退時先收原價，並顯示月底退還金額
 - [ ] AC3 可指定預設帳戶；新增交易時依「帳戶 × 整股／零股 × 下單方式」自動帶入手續費，也可手動修改
 - [ ] AC4 修改費率只影響之後的交易，不改寫舊紀錄
+
+## 技術備註
+
+- 本卡安裝 React Hook Form、Zod，建立共用欄位元件（標籤、錯誤訊息、焦點樣式照 `docs/design/ui-rules.md`）；手續費等驗證規則寫成共用的 Zod schema，之後 Edge Function 也能沿用（2026-12-15 決定，見規格紀錄）

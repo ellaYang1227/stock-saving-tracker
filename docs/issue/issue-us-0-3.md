@@ -4,7 +4,7 @@
 
 ## 來源
 
-- 存股 App 原型故事地圖 US-0.3：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 存股小帳本 原型故事地圖 US-0.3：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - [#6 US-0.2](https://github.com/ellaYang1227/stock-saving-tracker/issues/6)：免費專案閒置約 7 天會被暫停，由本卡定期呼叫避免
 - 官方文件（2026-12-15 查閱）：[Supabase Cron](https://supabase.com/docs/guides/cron)、[Scheduling Edge Functions](https://supabase.com/docs/guides/functions/schedule-functions)、[Edge Function secrets](https://supabase.com/docs/guides/functions/secrets)、[GitHub Actions schedule](https://docs.github.com/actions/writing-workflows/choosing-when-your-workflow-runs/events-that-trigger-workflows#schedule)、[Protected branches](https://docs.github.com/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches)
 - 依據版本：main `dcfb116`
@@ -105,7 +105,7 @@ Supabase Cron 用 UTC 設定，每天都跑（週末、國定假日是否抓取�
 | T3 | 該時段已有成功紀錄 | 手動觸發 GitHub 備援 | 略過，不新增成功紀錄 | AC2 |
 | T4 | 該時段沒有成功紀錄 | 手動觸發 GitHub 備援 | 補跑成功，新增一筆來源 GitHub 的紀錄 | AC2、AC3 |
 | T5 | 部署一天後 | 查 GitHub Actions 紀錄 | 備援每天都有執行，連得到 Supabase | AC2 |
-| T6 | 用錯誤的排程密碼 | 手動觸發 GitHub 備援 | 呼叫被拒、不寫紀錄；Discord 收到失敗通知 | AC3、AC5 |
+| T6 | 手動觸發時勾選「測試失敗通知」（會改用錯誤的排程密碼） | 手動觸發 GitHub 備援 | 呼叫被拒、不寫紀錄；Discord 收到失敗通知 | AC3、AC5 |
 | T7 | 未登入與已登入 | 讀取執行紀錄表 | 都被拒 | AC3 |
 | T8 | 有一筆 91 天前的紀錄 | 執行清理 | 被刪除，90 天內的保留 | AC3 |
 | T9 | 開一個 lint 錯誤的 PR | 等檢查跑完 | 檢查失敗，合併按鈕無法使用，管理員也一樣 | AC4 |
