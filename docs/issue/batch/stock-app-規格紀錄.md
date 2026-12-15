@@ -31,7 +31,7 @@
 - 優先級與 Epic 標籤改用中文：「優先級：Must（M）」、「Epic：E2 持股與交易」。
 - 補齊驗收條件：原本缺驗收條件的 36 張全部補上，原型同步更新。
 - 新增 E0 專案基礎建設（依技術選型）：US-0.1 前端專案骨架與部署、US-0.2 Supabase 後端與登入設定、US-0.3 排程框架與 CI，全部 Must、Phase 1，要最先做。
-- 改以本資料夾為唯一清單；「存股 App GitHub Issue 規劃」文件、issues.csv、issue-plan.json、create_issues.py 停用。
+- 改以本資料夾為唯一清單；「存股小帳本 GitHub Issue 規劃」文件、issues.csv、issue-plan.json、create_issues.py 停用。
 - US-1.1：用自訂按鈕（白底＋彩色 G 標誌），登入畫面不再顯示 Supabase 的網域，試不通才改用 Google 官方登入元件；清除快取的監聽擴大到整個 App。
 
 2026-12-15
