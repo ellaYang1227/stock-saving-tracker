@@ -67,13 +67,19 @@ Deno.serve(async (req) => {
     .single()
   if (insertError) return json(500, { status: 'failed', message: insertError.message })
 
+  const finish = (status: 'success' | 'failed', message?: string) =>
+    db.from('job_runs').update({ status, message, finished_at: new Date().toISOString() }).eq('id', run.id)
+
+  let failure: string | undefined
   try {
     await HANDLERS[job]()
-    await db.from('job_runs').update({ status: 'success', finished_at: new Date().toISOString() }).eq('id', run.id)
-    return json(200, { status: 'success', job, slotDate })
   } catch (e) {
-    const message = e instanceof Error ? e.message : String(e)
-    await db.from('job_runs').update({ status: 'failed', message, finished_at: new Date().toISOString() }).eq('id', run.id)
-    return json(500, { status: 'failed', job, slotDate, message })
+    failure = e instanceof Error ? e.message : String(e)
   }
+
+  // 紀錄沒改成功時也回報失敗，備援才會補跑並通知
+  const { error: finishError } = await finish(failure ? 'failed' : 'success', failure)
+  const message = failure ?? finishError?.message
+  if (message) return json(500, { status: 'failed', job, slotDate, message })
+  return json(200, { status: 'success', job, slotDate })
 })

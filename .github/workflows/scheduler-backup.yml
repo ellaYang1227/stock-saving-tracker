@@ -50,7 +50,8 @@ jobs:
             echo "沒有設定 CRON_SECRET，略過"
             exit 0
           fi
-          CODE=$(curl -sS -o body.json -w '%{http_code}' --max-time 60 -X POST "$SUPABASE_URL/functions/v1/scheduler" \
+          # 剛部署或冷啟動時可能回 503、逾時，暫時性錯誤重試 2 次；401、400 不重試
+          CODE=$(curl -sS -o body.json -w '%{http_code}' --max-time 60 --retry 2 --retry-delay 15 -X POST "$SUPABASE_URL/functions/v1/scheduler" \
             -H 'Content-Type: application/json' -H "x-cron-secret: $CRON_SECRET" \
             -d "{\"job\":\"$JOB\",\"source\":\"github\",\"mode\":\"backup\"}") || CODE=000
           BODY=$(head -c 300 body.json 2>/dev/null | tr -d '\r\n')
