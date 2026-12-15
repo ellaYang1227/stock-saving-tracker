@@ -4,7 +4,7 @@
 
 ## 來源
 
-- 存股小帳本原型故事地圖 US-0.2：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
+- 存股小帳本 原型故事地圖 US-0.2：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - [PR #13 審查](https://github.com/ellaYang1227/stock-saving-tracker/pull/13#issuecomment-7697444037)追蹤事項：登入後返回的網址
 - Supabase 官方文件（2026-12-14 查閱）：[API keys](https://supabase.com/docs/guides/api/api-keys)、[Securing your API](https://supabase.com/docs/guides/api/securing-your-api)、[Login with Google](https://supabase.com/docs/guides/auth/social-login/auth-google)、[Passkeys](https://supabase.com/docs/guides/auth/passkeys)、[Regions](https://supabase.com/docs/guides/platform/regions)
 - 依據版本：main `7c3b321`
