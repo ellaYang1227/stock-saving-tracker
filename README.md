@@ -146,7 +146,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 ```
 
 - 沒有 pre-commit hook，以上都不會自動跑；CI 會跑同樣的檢查，沒過不能合併
-- 新增資料表時，在同一個 migration 啟用 RLS、寫 policy，並 `grant` 給需要的角色（含 `service_role`），在 `supabase/tests/` 補測試。正式專案不會自動授權，本機會，漏寫只有正式環境才會壞
+- 新增資料表時，在同一個 migration 啟用 RLS、寫 policy，並 `grant` 給需要的角色（含 `service_role`），在 `supabase/tests/` 補測試，測試要用到每個會存取它的角色。本機、CI 和正式專案一樣不會自動授權，漏寫 `grant` 時測試會失敗
 - 新增 migration 後跑 `npx supabase db reset`，`start` 不會套用新的 migration
 - 改了資料表要重新產生 `src/lib/database.types.ts`
 
@@ -159,7 +159,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | 端對端（實際操作畫面） | ❌ 目前在 PR 審查時用瀏覽器實測 |
 | 排程程式（Edge Function） | ❌ 沒有自動測試，在本機用 `functions serve` 以 curl 實測 |
 
-權限測試一個主題一個檔，命名 `<主題>.test.sql`。本機的 Supabase 預設會自動授權，抓不到正式環境漏寫 `grant` 的問題，改善見 issue #19。
+權限測試一個主題一個檔，命名 `<主題>.test.sql`。本機與 CI 的預設權限由 `supabase/migrations/20261214000000_match_hosted_default_privileges.sql` 改成和正式專案一樣（新資料表不自動授權），所以漏寫 `grant` 會在本機與 PR 檢查就失敗，不會等部署後才發現。
 
 ## 環境變數
 
@@ -236,7 +236,7 @@ ECharts 只從 `src/lib/echarts.ts` 引入用到的圖表類型，`src/component
 
 | 症狀 | 原因 | 處理 |
 |---|---|---|
-| 正式環境寫入資料表回「permission denied for table …」，本機正常 | 正式專案不會自動授權新資料表，本機會 | 新增 migration 明確 `grant` 給該角色，再 `db push --remote` |
+| 查詢或寫入資料表回「permission denied for table …」 | 新資料表不會自動授權（本機、CI、正式專案都一樣），migration 沒寫 `grant` | 在 migration 明確 `grant` 給該角色，本機 `db reset` 後再測；已上線的要新增 migration 並 `db push --remote` |
 | `npx supabase start` 找不到 postgrest 映像檔 | `supabase/.temp/rest-version` 記錄了正式專案的版本，本機拉不到對應的映像檔 | 暫時把 `supabase/.temp/rest-version` 移到別處再啟動，用完放回 |
 | 新的 migration 在本機沒有生效 | `supabase start` 不會套用新的 migration | `npx supabase db reset` |
 | 手動觸發 GitHub workflow 回 404 | workflow 檔還不在 `main` | 合併到 `main` 之後才能手動觸發 |
