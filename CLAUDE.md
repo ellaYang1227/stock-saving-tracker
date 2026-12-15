@@ -24,7 +24,7 @@
 
 ## 資料庫
 
-- 結構只透過 `supabase/migrations/` 改；新資料表要啟用 RLS、寫 policy，並明確 `grant` 給需要的角色（含 `service_role`）。正式專案不會自動授權，本機會，所以本機測得過不代表正式環境寫得進去
+- 結構只透過 `supabase/migrations/` 改；新資料表要啟用 RLS、寫 policy，並明確 `grant` 給需要的角色（含 `service_role`）。本機、CI 與正式專案都不會自動授權，漏寫時權限測試會失敗
 - 每張新資料表在 `supabase/tests/` 補權限測試
 - `sb_secret_`、service role 金鑰不進 repo、不進前端
 
