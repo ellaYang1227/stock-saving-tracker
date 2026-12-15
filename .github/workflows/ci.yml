@@ -1,0 +1,43 @@
+# PR 與推送到 main 時的自動檢查；main 的分支保護要求這兩個工作都通過才能合併
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: lint 與建置
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run lint:css
+      # 含 TypeScript 型別檢查（tsc -b）
+      - run: npm run build
+
+  db-test:
+    name: 資料庫權限測試
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - run: supabase db start
+      # 從空的資料庫套用全部 migration，再跑 supabase/tests/
+      - run: supabase db reset
+      - run: supabase test db

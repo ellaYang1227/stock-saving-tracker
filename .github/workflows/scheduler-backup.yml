@@ -1,0 +1,84 @@
+# 排程備援：各時段後約 30 分鐘檢查，當天這個工作在 Supabase 沒有成功時補跑一次
+# 每天都會連到 Supabase，同時避免免費專案閒置被暫停
+# 補跑後仍失敗、或連不到 Supabase 時發 Discord 通知；成功（含補跑成功）不通知
+# 排程密碼放在 Secret CRON_SECRET；沒設時這個 workflow 什麼都不做
+name: scheduler-backup
+
+on:
+  schedule:
+    - cron: '0 7 * * *' # 台股收盤（台北 14:30）
+    - cron: '30 10 * * *' # 台股補抓（18:00）
+    - cron: '30 23 * * *' # 美股收盤（07:00）
+    - cron: '30 1 * * *' # 美股補抓（09:00）
+    - cron: '30 9 * * *' # 匯率（17:00）
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 要檢查的工作
+        type: choice
+        options: [tw-close, tw-retry, us-close, us-retry, fx]
+        default: fx
+
+permissions:
+  contents: read
+
+env:
+  # 專案網址本來就寫在網站的程式裡，不是機密
+  SUPABASE_URL: https://hwiftjhsxvyjnqutyihg.supabase.co
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 檢查並補跑
+        id: run
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_JOB: ${{ inputs.job }}
+        run: |
+          case "$SCHEDULE" in
+            '0 7 * * *') JOB=tw-close ;;
+            '30 10 * * *') JOB=tw-retry ;;
+            '30 23 * * *') JOB=us-close ;;
+            '30 1 * * *') JOB=us-retry ;;
+            '30 9 * * *') JOB=fx ;;
+            *) JOB="$INPUT_JOB" ;;
+          esac
+          echo "job=$JOB" >> "$GITHUB_OUTPUT"
+          if [ -z "$CRON_SECRET" ]; then
+            echo "沒有設定 CRON_SECRET，略過"
+            exit 0
+          fi
+          CODE=$(curl -sS -o body.json -w '%{http_code}' --max-time 60 -X POST "$SUPABASE_URL/functions/v1/scheduler" \
+            -H 'Content-Type: application/json' -H "x-cron-secret: $CRON_SECRET" \
+            -d "{\"job\":\"$JOB\",\"source\":\"github\",\"mode\":\"backup\"}") || CODE=000
+          BODY=$(head -c 300 body.json 2>/dev/null | tr -d '\r\n')
+          echo "HTTP $CODE $BODY"
+          if [ "$CODE" != 200 ]; then
+            echo "detail=HTTP $CODE $BODY" >> "$GITHUB_OUTPUT"
+            exit 1
+          fi
+
+      - name: 失敗時通知 Discord
+        if: failure()
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          REPO: ${{ github.repository }}
+          PROJECT: ${{ vars.PROJECT_NAME }}
+          JOB: ${{ steps.run.outputs.job }}
+          DETAIL: ${{ steps.run.outputs.detail }}
+          LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then
+            echo "沒有設定 DISCORD_WEBHOOK_URL，略過通知"
+            exit 0
+          fi
+          SOURCE="${REPO#*/}"
+          if [ -n "$PROJECT" ]; then
+            SOURCE="${PROJECT}（${SOURCE}）"
+          fi
+          TEXT=$(printf '%s\n排程失敗：%s（備援補跑後仍失敗）\n%s\n%s' "$SOURCE" "$JOB" "${DETAIL:-連不到 Supabase}" "$LINK")
+          jq -n --arg c "$TEXT" '{content: $c, allowed_mentions: {parse: []}}' \
+            | curl -sS --fail -H 'Content-Type: application/json' -d @- "$WEBHOOK" > /dev/null
+          echo "已通知：$JOB"
