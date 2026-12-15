@@ -18,8 +18,8 @@ export default defineConfig({
       workbox: { clientsClaim: true },
       manifest: {
         id: '/',
-        name: '存股',
-        short_name: '存股',
+        name: '存股小帳本',
+        short_name: '存股小帳本',
         description: '記錄持股、股利與存股目標',
         lang: 'zh-Hant',
         start_url: '/',
