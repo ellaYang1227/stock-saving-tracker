@@ -20,4 +20,4 @@
 
 ## 技術備註
 
-- 表單用 React Hook Form，驗證規則用 Zod（2026-12-15 決定，見規格紀錄）；這是第一張有表單的功能卡時，在本卡的 PR 安裝
+- 本卡安裝 React Hook Form、Zod，建立共用欄位元件（標籤、錯誤訊息、焦點樣式照 `docs/design/ui-rules.md`）；手續費等驗證規則寫成共用的 Zod schema，之後 Edge Function 也能沿用（2026-12-15 決定，見規格紀錄）
