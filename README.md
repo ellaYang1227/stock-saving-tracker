@@ -1,6 +1,6 @@
 # stock-saving-tracker
 
-存股 App，React + Supabase PWA
+存股小帳本，React + Supabase PWA
 
 ## 技術
 
