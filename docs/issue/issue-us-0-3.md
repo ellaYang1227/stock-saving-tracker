@@ -45,7 +45,8 @@ Supabase Cron 用 UTC 設定，每天都跑（週末、國定假日是否抓取�
 
 ### 通知
 
-- 只從 GitHub Actions 發 Discord 通知，沿用 `DISCORD_WEBHOOK_URL`；Supabase 不另外存 webhook
+- 失敗通知從 GitHub Actions 發，沿用 `DISCORD_WEBHOOK_URL`
+- 例外：每日檢查（issue #29）由 Edge Function `daily-check` 直接發 Discord，webhook 另外存在 Supabase 的 Edge Function secrets。每天台北 09:30 檢查前一天五個時段，有缺才通知；每週一另發過去 7 天的摘要。內容條列，成功 ✅、失敗 ❌
 - 備援補跑後仍失敗、或連不到 Supabase 時通知；成功不通知（Supabase 失敗但補跑成功也不通知）
 - 通知第一行沿用 `PROJECT_NAME`（存股小帳本）
 
@@ -54,7 +55,7 @@ Supabase Cron 用 UTC 設定，每天都跑（週末、國定假日是否抓取�
 | 名稱 | 用途 | 存放位置 |
 |---|---|---|
 | 排程密碼 `CRON_SECRET` | Supabase Cron 與 GitHub Actions 呼叫 Edge Function 時驗證 | GitHub Secrets、Supabase Edge Function secrets、Supabase Vault |
-| `DISCORD_WEBHOOK_URL` | 失敗通知 | GitHub Secrets（已設定） |
+| `DISCORD_WEBHOOK_URL` | 失敗通知、每日檢查 | GitHub Secrets（已設定）；Supabase Edge Function secrets（每日檢查用） |
 
 - 不把 Supabase service role 金鑰放進 GitHub；Edge Function 寫紀錄用 Supabase 自動提供的伺服器端金鑰
 - 行情 API key 由 US-8.1 存進 Supabase secrets

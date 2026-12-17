@@ -2,13 +2,28 @@
 export const JOBS = ['tw-close', 'tw-retry', 'us-close', 'us-retry', 'fx'] as const
 export type Job = (typeof JOBS)[number]
 
-const SLOT_TIMES: Record<Job, { hour: number; minute: number }> = {
+// 改時段時，supabase/migrations 的 Cron 與 .github/workflows/scheduler-backup.yml 也要一起改
+export const SLOT_TIMES: Record<Job, { hour: number; minute: number }> = {
   'us-close': { hour: 7, minute: 0 },
   'us-retry': { hour: 9, minute: 0 },
   'tw-close': { hour: 14, minute: 30 },
   fx: { hour: 17, minute: 0 },
   'tw-retry': { hour: 18, minute: 0 },
 }
+
+// 通知顯示用的中文名稱
+export const JOB_NAMES: Record<Job, string> = {
+  'us-close': '美股收盤',
+  'us-retry': '美股補抓',
+  'tw-close': '台股收盤',
+  fx: '匯率',
+  'tw-retry': '台股補抓',
+}
+
+// 依一天內的時段先後排列
+export const JOBS_BY_TIME: Job[] = [...JOBS].sort(
+  (a, b) => SLOT_TIMES[a].hour * 60 + SLOT_TIMES[a].minute - (SLOT_TIMES[b].hour * 60 + SLOT_TIMES[b].minute),
+)
 
 // 台灣沒有日光節約時間，固定 UTC+8
 const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000

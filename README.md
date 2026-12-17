@@ -89,6 +89,7 @@ npm run dev
 | `npx supabase login`、`npx supabase link` | 登入並連結正式專案，每台電腦做一次 |
 | `npx supabase db push --remote` | 把新的 migration 套用到正式專案 |
 | `npx supabase functions deploy scheduler --no-verify-jwt` | 部署排程程式到正式專案 |
+| `npx supabase functions deploy daily-check --no-verify-jwt` | 部署每日檢查到正式專案 |
 
 ## 專案結構
 
@@ -158,7 +159,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
 | 前端元件與邏輯 | ❌ 還沒有測試框架，等第一個有計算邏輯的功能卡（例如手續費、損益）再決定 |
 | 端對端（實際操作畫面） | ❌ 目前在 PR 審查時用瀏覽器實測 |
-| 排程程式（Edge Function） | ⚠️ 時段日期有單元測試 `supabase/functions/scheduler/slots.test.ts`（要另外安裝 Deno，手動執行 `deno test supabase/functions/scheduler/slots.test.ts`，CI 不跑）；其他在本機用 `functions serve` 以 curl 實測 |
+| 排程程式（Edge Function） | ⚠️ 時段日期、每日檢查的通知內容有單元測試（`slots.test.ts`、`daily-check/report.test.ts`）（要另外安裝 Deno，手動執行 `deno test supabase/functions`，CI 不跑）；其他在本機用 `functions serve` 以 curl 實測 |
 
 權限測試一個主題一個檔，命名 `<主題>.test.sql`。本機與 CI 的預設權限由 `supabase/migrations/20261214000000_match_hosted_default_privileges.sql` 改成和正式專案一樣（新資料表不自動授權），所以漏寫 `grant` 會在本機與 PR 檢查就失敗，不會等部署後才發現。
 
@@ -185,8 +186,8 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 |---|---|---|
 | `CRON_SECRET` | GitHub Secrets、Edge Function secrets、Supabase Vault（名稱 `cron_secret`） | 排程密碼，三處的值相同 |
 | `project_url` | Supabase Vault | 正式專案網址，Cron 呼叫排程程式時讀取 |
-| `DISCORD_WEBHOOK_URL` | GitHub Secrets | 排程失敗與 PR 狀態通知；沒設時不通知 |
-| `PROJECT_NAME` | GitHub Actions 變數 | Discord 通知第一行的專案名稱；沒設時只寫 repo 名稱 |
+| `DISCORD_WEBHOOK_URL` | GitHub Secrets、Edge Function secrets | GitHub：排程失敗與 PR 狀態通知，沒設時不通知；Edge Function：每日檢查用，沒設時檢查回報失敗 |
+| `PROJECT_NAME` | GitHub Actions 變數 | Discord 通知第一行的專案名稱；沒設時只寫 repo 名稱。每日檢查沒設時用「存股小帳本」 |
 
 GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Function secrets 在 Supabase 網頁的 Edge Functions → Secrets；Vault 在 SQL Editor 用 `vault.create_secret` 建立。
 
@@ -218,8 +219,11 @@ Cloudflare Pages 的設定：Project name `stock-saving-tracker`（不能改名�
 
 | 位置 | 內容 |
 |---|---|
-| `supabase/functions/scheduler` | 排程進入點，各工作的抓取邏輯在這裡實作 |
+| `supabase/functions/scheduler` | 排程進入點，各工作的抓取邏輯在這裡實作；`slots.ts` 是時段與工作名稱 |
+| `supabase/functions/daily-check` | 每日檢查：前一天有工作沒成功時通知 Discord，週一發 7 天摘要 |
+| `supabase/functions/_shared` | 排程類 Function 共用的密碼驗證 |
 | `supabase/migrations/*_create_scheduler.sql` | 執行紀錄表 `job_runs`、Cron 時段（UTC）、90 天清理 |
+| `supabase/migrations/*_create_daily_check.sql` | 每日檢查的 Cron（UTC 01:30） |
 | `.github/workflows/scheduler-backup.yml` | 備援補跑與失敗通知 |
 
 - 每個工作每天一筆紀錄，當天已經成功的不會重跑
