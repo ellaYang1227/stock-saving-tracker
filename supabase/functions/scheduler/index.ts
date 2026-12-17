@@ -2,10 +2,9 @@
 // 各工作的抓取邏輯由 US-8.1 等功能卡實作，目前執行後直接回報成功
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { z } from 'npm:zod@4'
+import { JOBS, type Job, slotDateOf } from './slots.ts'
 
-const JOBS = ['tw-close', 'tw-retry', 'us-close', 'us-retry', 'fx'] as const
 const SOURCES = ['supabase', 'github'] as const
-type Job = (typeof JOBS)[number]
 
 const schedulerRequestSchema = z.object({
   job: z.enum(JOBS),
@@ -33,8 +32,6 @@ function isSameSecret(given: string, expected: string) {
   return diff === 0
 }
 
-const taipeiDate = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei' }).format(new Date())
-
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'method not allowed' })
 
@@ -51,7 +48,7 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },
   })
-  const slotDate = taipeiDate()
+  const slotDate = slotDateOf(job, new Date())
 
   if (mode === 'backup') {
     const { count, error } = await db
