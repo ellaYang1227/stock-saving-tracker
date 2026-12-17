@@ -70,7 +70,7 @@ Supabase Cron 用 UTC 設定，每天都跑（週末、國定假日是否抓取�
 
 - Edge Function 部署與資料庫變更：Ella 先在自己的終端機執行一次 `npx supabase login`；之後每次部署或套用到正式專案前先問 Ella
 - Supabase Cron 用 `pg_cron` 加 `pg_net` 呼叫 Edge Function，排程密碼從 Vault 讀取
-- GitHub Actions 的排程可能延遲 5～30 分鐘，備援以「當天這個時段有沒有成功紀錄」判斷，不依賴準時
+- GitHub Actions 的排程可能延遲數小時（2026-12-16～17 實測 9～11 小時，也有一次沒有執行），備援以「當天這個時段有沒有成功紀錄」判斷，不依賴準時
 - 本機與 CI 的資料庫測試需要 Docker；GitHub 的 Ubuntu 執行環境已內建
 
 ## 已確認
