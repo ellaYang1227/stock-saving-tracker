@@ -26,17 +26,13 @@
 
 - 結構只透過 `supabase/migrations/` 改；新資料表要啟用 RLS、寫 policy，並明確 `grant` 給需要的角色（含 `service_role`）。本機、CI 與正式專案都不會自動授權，漏寫時權限測試會失敗
 - 每張新資料表在 `supabase/tests/` 補權限測試
+- 已套用的 migration 不回頭改（連註解也不改）；要改就加新的 migration
 - `sb_secret_`、service role 金鑰不進 repo、不進前端
 
 ## 流程
 
 - 每張功能卡一個分支、一個 PR；PR 要通過「lint 與建置」「資料庫權限測試」才能合併（main 有分支保護，管理員也一樣）
-- 程式與文件引用規格時寫 GitHub issue 連結（例如 `https://github.com/ellaYang1227/stock-saving-tracker/issues/7`〈排程時段〉），不寫 `docs/issue/` 的本機路徑；已套用的 migration 不回頭改
-- PR 合併後（屬於合併流程，不另外問）：
-  - 在 GitHub issue 與 `docs/issue/` 的 md 兩邊勾選已驗證的驗收條件；還沒驗證的不勾，在該條後面註明原因，以及預計確認的時間或觸發條件
-  - 更新 PR 描述的〈測試方式〉：做完的打勾，沒做的在該項後面註明原因，以及預計確認的時間或觸發條件
-  - issue 結案時還有沒勾的驗收條件，加上「待驗收」標籤（issue 照樣關閉）
-- 之後補勾驗收條件時（常在合併後幾天），GitHub issue 與 md 兩邊一起勾；最後一條勾完就拿掉「待驗收」
-- GitHub issue 結案時，把 issue 檔（含 `issue-us-*` 功能卡）移到 `docs/issue/archive/`；還沒結案的留在 `docs/issue/`
+- 規格引用寫 issue 連結：repo 裡的檔案（程式、註解、migration、README、`docs/` 的 md，含 `docs/issue/`）寫完整網址加〈標題〉，例如 `https://github.com/ellaYang1227/stock-saving-tracker/issues/7`〈排程時段〉，不寫 `docs/issue/` 本機路徑；GitHub 上的 issue、PR、留言寫 `#7`
+- PR 合併後補勾驗收條件與〈測試方式〉、「待驗收」標籤、issue 檔歸檔，照 github-workflow 0.5.0：github-pr-review〈合併後補勾驗收條件〉〈合併後歸檔 issue 檔〉、github-issue〈手動關閉的 issue〉〈補驗收〉
 - 會寫入正式 Supabase（`--remote`）、改 GitHub 設定、發 PR 留言等對外動作，先問 Ella
 - 不在 commit、PR、留言加 AI 工具署名
