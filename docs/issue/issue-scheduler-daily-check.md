@@ -62,7 +62,7 @@
 ## 建議做法
 
 - 新增 Edge Function `daily-check`，查前一天（週一另查 7 天）的成功紀錄，時段名稱與時間沿用 `scheduler/slots.ts`
-- 新的 migration 加 Cron `daily-check`（`30 1 * * *`）呼叫它；`supabase/tests/scheduler.test.sql` 的排程清單一起更新
+- 新的 migration 加 Cron `scheduler-daily-check`（`30 1 * * *`）呼叫它；`supabase/tests/scheduler.test.sql` 的排程清單一起更新
 - `docs/issue/issue-us-0-3.md`〈通知〉、〈環境變數〉、README 的部署與 Secret 說明同步；規格紀錄補 2026-12-17 一筆
 
 ## 驗收條件
@@ -83,5 +83,5 @@
 | T2 | 本機前一天只有四筆 success（少 fx），呼叫 daily-check（webhook 指向測試用的接收端） | 回 200，送出的內容五列，匯率是 ❌、其他 ✅ | AC2 |
 | T6 | 以注入日期的單元測試，讓檢查日是週一，7 天中有一天少 fx | 摘要七列，那天 ❌ 匯率，其他 ✅ | AC6 |
 | T3 | 錯誤的排程密碼 | 回 401，沒有查資料、沒有通知 | AC3 |
-| T4 | `npx supabase test db` | 排程清單含 `daily-check` 的 `30 1 * * *` | AC4 |
+| T4 | `npx supabase test db` | 排程清單含 `scheduler-daily-check` 的 `30 1 * * *` | AC4 |
 | T5 | 部署後隔天 09:30 看 Function log；故意少一筆時看 Discord | 全部成功時沒有通知；缺的時候收到 | AC2、AC4 |

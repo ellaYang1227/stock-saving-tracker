@@ -187,7 +187,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | `CRON_SECRET` | GitHub Secrets、Edge Function secrets、Supabase Vault（名稱 `cron_secret`） | 排程密碼，三處的值相同 |
 | `project_url` | Supabase Vault | 正式專案網址，Cron 呼叫排程程式時讀取 |
 | `DISCORD_WEBHOOK_URL` | GitHub Secrets、Edge Function secrets | GitHub：排程失敗與 PR 狀態通知，沒設時不通知；Edge Function：每日檢查用，沒設時檢查回報失敗 |
-| `PROJECT_NAME` | GitHub Actions 變數 | Discord 通知第一行的專案名稱；沒設時只寫 repo 名稱。每日檢查沒設時用「存股小帳本」 |
+| `PROJECT_NAME` | GitHub Actions 變數；Edge Function secrets（選填） | Discord 通知第一行的專案名稱。GitHub 沒設時只寫 repo 名稱；每日檢查讀 Edge Function 那一處，沒設時用「存股小帳本」 |
 
 GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Function secrets 在 Supabase 網頁的 Edge Functions → Secrets；Vault 在 SQL Editor 用 `vault.create_secret` 建立。
 

@@ -1,7 +1,6 @@
 // 每日檢查的日期計算與通知內容；不碰資料庫與網路，方便單元測試
-import { JOB_NAMES, JOBS_BY_TIME, type Job, SLOT_TIMES } from '../scheduler/slots.ts'
+import { JOB_NAMES, JOBS_BY_TIME, type Job, SLOT_TIMES, TAIPEI_OFFSET_MS } from '../scheduler/slots.ts'
 
-const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000
 const DAY_MS = 24 * 60 * 60 * 1000
 const WEEK_DAYS = 7
 

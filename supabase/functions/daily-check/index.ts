@@ -9,12 +9,18 @@ const DEFAULT_PROJECT_NAME = '存股小帳本'
 
 const isJob = (value: string): value is Job => (JOBS as readonly string[]).includes(value)
 
+// 失敗時沒有別的通知管道，原因要寫進 Function 的 log 才查得到；不記 webhook 網址
+const fail = (message: string) => {
+  console.error(`daily-check failed: ${message}`)
+  return json(500, { status: 'failed', message })
+}
+
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'method not allowed' })
   if (!hasCronSecret(req)) return json(401, { error: 'unauthorized' })
 
   const webhook = Deno.env.get('DISCORD_WEBHOOK_URL')
-  if (!webhook) return json(500, { status: 'failed', message: 'DISCORD_WEBHOOK_URL is not set' })
+  if (!webhook) return fail('DISCORD_WEBHOOK_URL is not set')
 
   const now = new Date()
   const { dates } = checkRangeOf(now)
@@ -27,7 +33,7 @@ Deno.serve(async (req) => {
     .eq('status', 'success')
     .gte('slot_date', dates[0])
     .lte('slot_date', dates[dates.length - 1])
-  if (error) return json(500, { status: 'failed', message: error.message })
+  if (error) return fail(`query job_runs: ${error.message}`)
 
   const successByDate: SuccessByDate = new Map()
   for (const { job, slot_date } of data) {
@@ -44,7 +50,7 @@ Deno.serve(async (req) => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ content }),
     })
-    if (!res.ok) return json(500, { status: 'failed', message: `discord responded ${res.status}` })
+    if (!res.ok) return fail(`discord responded ${res.status}`)
   }
 
   return json(200, { status: 'success', dates, sent: reports.length })

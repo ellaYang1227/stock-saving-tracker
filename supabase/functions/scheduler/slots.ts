@@ -26,7 +26,7 @@ export const JOBS_BY_TIME: Job[] = [...JOBS].sort(
 )
 
 // 台灣沒有日光節約時間，固定 UTC+8
-const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000
+export const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000
 
 // 這個工作最近一次應該執行的時段落在台北的哪一天。
 // GitHub 備援可能延遲好幾個小時，跨過午夜時要算回前一天，不能用執行當下的日期
