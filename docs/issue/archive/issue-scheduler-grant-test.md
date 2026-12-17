@@ -14,8 +14,8 @@
 - 或在 README〈疑難排解〉與〈資料庫〉寫明「新資料表要明確 grant 給 service_role」，並在 code-reviewer 標準加一項
 
 ## 驗收條件
-- [ ] AC1 新增資料表時忘了 grant 給 `service_role`，`npx supabase test db`（本機與 CI）會失敗
-- [ ] AC2 目前所有資料表的測試仍全部通過
+- [x] AC1 新增資料表時忘了 grant 給 `service_role`，`npx supabase test db`（本機與 CI）會失敗
+- [x] AC2 目前所有資料表的測試仍全部通過
 
 ## 驗收測試
 | 編號 | 操作 | 預期 | 對應 |

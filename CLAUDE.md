@@ -4,7 +4,7 @@
 
 ## 需求來源
 
-- 每張功能卡的規格在 `docs/issue/issue-us-*.md`（驗收條件、已確認、待確認）；決定過的事記在 `docs/issue/batch/stock-app-規格紀錄.md`，新的決定要補一筆並寫日期
+- 每張功能卡的規格以 GitHub issue 為準（驗收條件、已確認、待確認）；還沒發布的在 `docs/issue/issue-us-*.md`，開始做之前先發布。決定過的事記在 `docs/issue/batch/stock-app-規格紀錄.md`，新的決定要補一筆並寫日期
 - 畫面以「存股小帳本 原型」為準：https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2
 - 介面規則在 `docs/design/ui-rules.md`
 
@@ -31,5 +31,8 @@
 ## 流程
 
 - 每張功能卡一個分支、一個 PR；PR 要通過「lint 與建置」「資料庫權限測試」才能合併（main 有分支保護，管理員也一樣）
+- 程式與文件引用規格時寫 GitHub issue 連結（例如 `https://github.com/ellaYang1227/stock-saving-tracker/issues/7`〈排程時段〉），不寫 `docs/issue/` 的本機路徑；已套用的 migration 不回頭改
+- PR 合併後，在 GitHub issue 與 `docs/issue/` 的 md 兩邊勾選已驗證的驗收條件（屬於合併流程，不另外問）；還沒驗證的不勾，在該條後面註明原因與預計確認的時間
+- GitHub issue 結案時，把 issue 檔（含 `issue-us-*` 功能卡）移到 `docs/issue/archive/`；還沒結案的留在 `docs/issue/`
 - 會寫入正式 Supabase（`--remote`）、改 GitHub 設定、發 PR 留言等對外動作，先問 Ella
 - 不在 commit、PR、留言加 AI 工具署名

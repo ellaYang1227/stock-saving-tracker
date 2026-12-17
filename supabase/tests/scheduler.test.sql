@@ -5,7 +5,7 @@ select plan(16);
 select ok((select relrowsecurity from pg_class where oid = 'public.job_runs'::regclass), 'job_runs 啟用 RLS');
 select ok(has_table_privilege('service_role', 'public.job_runs', 'INSERT, UPDATE, SELECT'), '後端有明確的讀寫權限');
 
--- 排程時段（UTC），對照 docs/issue/issue-us-0-3.md〈排程時段〉
+-- 排程時段（UTC），對照 https://github.com/ellaYang1227/stock-saving-tracker/issues/7〈排程時段〉
 select results_eq(
   $$select jobname, schedule from cron.job order by jobname$$,
   $$values ('delete-old-job-runs', '0 20 * * *'), ('scheduler-daily-check', '30 1 * * *'), ('scheduler-fx', '0 9 * * *'),
