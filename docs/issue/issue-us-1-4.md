@@ -22,3 +22,4 @@
 
 - 本卡安裝 React Hook Form、Zod，建立共用欄位元件（標籤、錯誤訊息、焦點樣式照 `docs/design/ui-rules.md`）；手續費等驗證規則寫成共用的 Zod schema，之後 Edge Function 也能沿用（2026-12-15 決定，見規格紀錄）
 - Edge Function 目前以 `npm:zod@4` 載入（只鎖大版本，PR #24）；安裝前端的 Zod 時統一兩邊的版本，並決定共用 schema 放在哪裡（PR #24 審查追蹤事項，2026-12-17）
+- 本卡是第一個登入後寫入資料的功能：完成後回頭確認 [#6 US-0.2](https://github.com/ellaYang1227/stock-saving-tracker/issues/6) AC6（T9，見 [#6 驗收紀錄](https://github.com/ellaYang1227/stock-saving-tracker/issues/6#issuecomment-7720940009)），通過就在 GitHub #6 與 `docs/issue/archive/issue-us-0-2.md` 兩邊打勾（PR #32 審查 D1，2026-12-17）
