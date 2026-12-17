@@ -2,6 +2,7 @@
 // 各工作的抓取邏輯由 US-8.1 等功能卡實作，目前執行後直接回報成功
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { z } from 'npm:zod@4'
+import { hasCronSecret, json } from '../_shared/cron-auth.ts'
 import { JOBS, type Job, slotDateOf } from './slots.ts'
 
 const SOURCES = ['supabase', 'github'] as const
@@ -20,25 +21,10 @@ const HANDLERS: Record<Job, () => Promise<void>> = {
   fx: async () => {},
 }
 
-const json = (status: number, body: Record<string, unknown>) =>
-  new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-
-// 逐字比對到最後，回應時間不會透露密碼對了幾個字
-function isSameSecret(given: string, expected: string) {
-  const a = new TextEncoder().encode(given)
-  const b = new TextEncoder().encode(expected)
-  let diff = a.length ^ b.length
-  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i]
-  return diff === 0
-}
-
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json(405, { error: 'method not allowed' })
 
-  const secret = Deno.env.get('CRON_SECRET')
-  if (!secret || !isSameSecret(req.headers.get('x-cron-secret') ?? '', secret)) {
-    return json(401, { error: 'unauthorized' })
-  }
+  if (!hasCronSecret(req)) return json(401, { error: 'unauthorized' })
 
   const input: unknown = await req.json().catch(() => null)
   const parsed = schedulerRequestSchema.safeParse(input)
