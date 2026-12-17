@@ -2,7 +2,7 @@
 
 存股小帳本：在手機上記錄台股、美股存股的買賣、股利與資產變化的 PWA，給自己長期存股用。
 
-React＋TypeScript＋Vite 的單頁 App，資料存在 Supabase（Postgres＋RLS，Google 登入），每天由 Supabase Cron 抓股價與匯率，部署在 Cloudflare Pages。
+React＋TypeScript＋Vite 的單頁 App，資料存在 Supabase（Postgres＋RLS，Google 登入），每天定時抓股價與匯率（Supabase Cron 為主、GitHub Actions 備援；抓取邏輯由 US-8.1 等功能卡實作），部署在 Cloudflare Pages。
 
 | | 預覽 | 正式站 |
 |---|---|---|
@@ -157,7 +157,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
 | 前端元件與邏輯 | ❌ 還沒有測試框架，等第一個有計算邏輯的功能卡（例如手續費、損益）再決定 |
 | 端對端（實際操作畫面） | ❌ 目前在 PR 審查時用瀏覽器實測 |
-| 排程程式（Edge Function） | ❌ 沒有自動測試，在本機用 `functions serve` 以 curl 實測 |
+| 排程程式（Edge Function） | ⚠️ 時段日期有單元測試 `supabase/functions/scheduler/slots.test.ts`（`deno test` 手動執行，CI 不跑）；其他在本機用 `functions serve` 以 curl 實測 |
 
 權限測試一個主題一個檔，命名 `<主題>.test.sql`。本機與 CI 的預設權限由 `supabase/migrations/20261214000000_match_hosted_default_privileges.sql` 改成和正式專案一樣（新資料表不自動授權），所以漏寫 `grant` 會在本機與 PR 檢查就失敗，不會等部署後才發現。
 
@@ -196,7 +196,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置 | 不能合併 |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
-| `scheduler-backup.yml` | 每天各排程時段後約 30 分鐘、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord | 不影響合併 |
+| `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord | 不影響合併 |
 | `discord-notify.yml` | PR、issue 的標籤改變 | PR 審核完成、issue 需協助時通知 Discord | 不影響合併 |
 
 - `main` 有分支保護：上面兩項 CI 檢查沒過不能合併，管理員也一樣；不要求審核人數
