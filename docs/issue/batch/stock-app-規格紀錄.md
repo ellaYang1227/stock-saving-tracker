@@ -62,4 +62,4 @@
 - 每日檢查（issue #29）：做成獨立的 Edge Function `daily-check`；每週一另發過去 7 天的摘要，全部成功也發；通知內容條列，一項一列，成功 ✅、失敗 ❌。
 - 規格引用與 issue 檔：功能卡的規格以 GitHub issue 為準；程式與文件引用規格時寫 issue 連結，不寫 `docs/issue/` 的本機路徑（已套用的 migration 不回頭改）。GitHub issue 結案時才把 issue 檔（含 `issue-us-*` 功能卡）移到 `docs/issue/archive/`。PR 合併後，在 GitHub 與本機 md 兩邊勾選已驗證的驗收條件，屬於合併流程、不另外問；沒驗證的註明原因與預計確認時間。
 - 待驗收標籤：issue 結案時還有沒驗證的驗收條件，加上「待驗收」（issue 照樣關閉），篩選 `label:待驗收` 就看得到還沒驗完的；之後補勾時最後一條勾完就拿掉。PR 合併後也要更新 PR 描述的〈測試方式〉，做完的打勾。沒驗證的驗收條件與沒做的測試，都要註明原因，以及預計確認的時間或觸發條件。
-- CLAUDE.md 的合併後流程（規格引用寫 issue 連結、補勾驗收條件與測試方式、待驗收標籤）已搬進 github-workflow 0.5.0，CLAUDE.md 改成一句「照 github-workflow」；「已套用的 migration 不回頭改」移到資料庫段。
+- CLAUDE.md 的合併後流程（規格引用寫 issue 連結、補勾驗收條件與測試方式、待驗收標籤）已搬進 github-workflow 0.5.0，CLAUDE.md 改成指向 github-workflow 的對應段落，「結案時歸檔」也一起改照 github-workflow；「已套用的 migration 不回頭改」移到資料庫段。規格引用的寫法：repo 裡的檔案（含 `docs/issue/` 的 md）寫完整網址加〈標題〉，GitHub 上的 issue、PR、留言寫 `#7`。
