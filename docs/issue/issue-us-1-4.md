@@ -21,3 +21,4 @@
 ## 技術備註
 
 - 本卡安裝 React Hook Form、Zod，建立共用欄位元件（標籤、錯誤訊息、焦點樣式照 `docs/design/ui-rules.md`）；手續費等驗證規則寫成共用的 Zod schema，之後 Edge Function 也能沿用（2026-12-15 決定，見規格紀錄）
+- Edge Function 目前以 `npm:zod@4` 載入（只鎖大版本，PR #24）；安裝前端的 Zod 時統一兩邊的版本，並決定共用 schema 放在哪裡（PR #24 審查追蹤事項，2026-12-17）

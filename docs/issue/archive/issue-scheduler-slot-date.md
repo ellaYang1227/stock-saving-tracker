@@ -44,9 +44,9 @@
 - [x] AC1 備援在時段當天執行時，`slot_date` 是當天（行為不變）
 - [x] AC2 備援延遲跨過台北午夜、還沒到隔天同一時段時，`slot_date` 是前一天；前一天已成功就回 `skipped`
 - [x] AC3 Supabase Cron 準時執行時，`slot_date` 和現在相同
-- [ ] AC4 部署到正式環境
-- [ ] AC5 正式環境 id 10～12 這三筆錯誤日期的紀錄已處理（待確認：刪除，或改成 `failed` 並在 `message` 註明）
-- [ ] 共同：`npm run lint` 通過；`docs/issue/issue-us-0-3.md` 說明備援如何判斷時段日期
+- [x] AC4 部署到正式環境
+- [x] AC5 正式環境 id 10～12 這三筆錯誤日期的紀錄已處理（2026-12-17 改成 `failed` 並在 `message` 註明原因）
+- [x] 共同：`npm run lint` 通過；`docs/issue/issue-us-0-3.md` 說明備援如何判斷時段日期
 
 ## 驗收測試
 
