@@ -33,6 +33,6 @@
 
 - 每張功能卡一個分支、一個 PR；PR 要通過「lint 與建置」「資料庫權限測試」才能合併（main 有分支保護，管理員也一樣）
 - 規格引用寫 issue 連結：repo 裡的檔案（程式、註解、migration、README、`docs/` 的 md，含 `docs/issue/`）寫完整網址加〈標題〉，例如 `https://github.com/ellaYang1227/stock-saving-tracker/issues/7`〈排程時段〉，不寫 `docs/issue/` 本機路徑；GitHub 上的 issue、PR、留言寫 `#7`
-- PR 合併後補勾驗收條件與〈測試方式〉、「待驗收」標籤、issue 檔歸檔，照 github-workflow 0.5.0：github-pr-review〈合併後補勾驗收條件〉〈合併後歸檔 issue 檔〉、github-issue〈補驗收〉
+- PR 合併後補勾驗收條件與〈測試方式〉、「待驗收」標籤、issue 檔歸檔，照 github-workflow 0.5.0：github-pr-review〈合併後補勾驗收條件〉〈合併後歸檔 issue 檔〉、github-issue〈手動關閉的 issue〉〈補驗收〉
 - 會寫入正式 Supabase（`--remote`）、改 GitHub 設定、發 PR 留言等對外動作，先問 Ella
 - 不在 commit、PR、留言加 AI 工具署名
