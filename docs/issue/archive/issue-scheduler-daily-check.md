@@ -67,13 +67,13 @@
 
 ## 驗收條件
 
-- [ ] AC1 前一天五個時段都有成功紀錄時，不發通知
-- [ ] AC2 前一天有任一時段沒有成功紀錄時，Discord 收到條列通知：五個工作各一列，成功 ✅、失敗 ❌
-- [ ] AC6 每週一 09:30 發過去 7 天的摘要，一天一列，全部成功 ✅、有缺 ❌ 並列出缺的工作；全部成功也發
-- [ ] AC3 排程密碼不對時拒絕，不查資料、不通知
-- [ ] AC4 Supabase Cron 每天台北 09:30 觸發；權限測試涵蓋新的排程
-- [ ] AC5 `DISCORD_WEBHOOK_URL` 只存在 Supabase 的 secret，不進 repo
-- [ ] 共同：`npx supabase test db` 通過；README、`docs/issue/issue-us-0-3.md`、規格紀錄同步；合併後推 migration、部署 Function、設定 secret（先問 Ella）
+- [x] AC1 前一天五個時段都有成功紀錄時，不發通知
+- [ ] AC2 前一天有任一時段沒有成功紀錄時，Discord 收到條列通知：五個工作各一列，成功 ✅、失敗 ❌（待 2026-12-21 確認：單元測試已通過，等第一次實際發出）
+- [ ] AC6 每週一 09:30 發過去 7 天的摘要，一天一列，全部成功 ✅、有缺 ❌ 並列出缺的工作；全部成功也發（待 2026-12-21 確認：週一第一次每週摘要）
+- [x] AC3 排程密碼不對時拒絕，不查資料、不通知
+- [x] AC4 Supabase Cron 每天台北 09:30 觸發；權限測試涵蓋新的排程
+- [x] AC5 `DISCORD_WEBHOOK_URL` 只存在 Supabase 的 secret，不進 repo
+- [x] 共同：`npx supabase test db` 通過；README、`docs/issue/issue-us-0-3.md`、規格紀錄同步；合併後推 migration、部署 Function、設定 secret（先問 Ella）
 
 ## 驗收測試
 

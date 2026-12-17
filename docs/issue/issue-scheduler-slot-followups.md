@@ -1,4 +1,4 @@
-# scheduler：時段日期的後續整理（migration 註解、延遲超過 24 小時、時段設定分散三處）
+# scheduler：時段日期的後續整理（migration 註解、延遲超過 24 小時、時段設定分散三處、CI 跑 Deno 測試）
 > github-issue: https://github.com/ellaYang1227/stock-saving-tracker/issues/28
 
 ## 來源
@@ -14,6 +14,7 @@ PR #27 把 `slot_date` 改成「這個工作最近一次應該執行的時段」
 |---|---|---|
 | 欄位註解過時 | `supabase/migrations/20261215010000_create_scheduler.sql:7` | 註解寫「執行當下的台北日期」，和新的意思不符 |
 | 延遲超過 24 小時 | `supabase/functions/scheduler/slots.ts:22-23` | 備援延遲到過了隔天同一時段時，會被算成隔天的時段，可能替隔天補跑或略過 |
+| Edge Function 的測試與型別檢查沒有在 CI 跑 | `supabase/functions/scheduler/slots.test.ts`、`supabase/functions/daily-check/report.test.ts`、`.github/workflows/ci.yml` | 只能在有 Deno 的電腦手動跑；`index.ts` 用到 Deno 與 `npm:` 匯入，至今沒做過型別檢查（PR #31 審查追蹤事項） |
 | 時段時間寫在三處 | `slots.ts` 的 `SLOT_TIMES`、`supabase/migrations/20261215010000_create_scheduler.sql:60-64` 的 cron、`.github/workflows/scheduler-backup.yml:9-13` 的 cron | 改時段時要三處一起改，漏改不會有任何提示 |
 
 ## 建議做法
@@ -22,11 +23,14 @@ PR #27 把 `slot_date` 改成「這個工作最近一次應該執行的時段」
 - 延遲超過 24 小時：備援帶上「預定的時段」或檢查延遲時間，超過門檻（候選：12 或 24 小時，待確認）就不補跑、回報失敗讓 Discord 通知
 - 時段設定：在 `slots.ts` 的 `SLOT_TIMES` 註解標出另外兩處；或在 `supabase/tests/` 加一個測試比對 `cron.job` 的排程與時段表（待確認）
 
+- CI：「lint 與建置」加 Deno（例如 `denoland/setup-deno`），跑 `deno test supabase/functions` 與 `deno check supabase/functions/*/index.ts`（是否擋合併待確認）
+
 ## 驗收條件
 
 - [ ] AC1 `job_runs.slot_date` 的資料庫註解說明是「所屬時段的台北日期」
 - [ ] AC2 備援延遲超過門檻時不補跑，回非 200，GitHub 會通知 Discord
 - [ ] AC3 改時段時有明確的指引或測試，三處不一致時看得出來
+- [ ] AC4 PR 的 CI 會跑 Edge Function 的單元測試與型別檢查
 - [ ] 共同：`npx supabase test db` 通過；有新 migration 時推到正式專案（先問 Ella）
 
 ## 驗收測試
@@ -35,9 +39,11 @@ PR #27 把 `slot_date` 改成「這個工作最近一次應該執行的時段」
 |---|---|---|---|
 | T1 | 本機 `db reset` 後查 `col_description` | 看到新的註解 | AC1 |
 | T2 | 以注入時間的測試，讓 tw-close 備援在時段後超過門檻才執行 | 不補跑、回非 200 | AC2 |
+| T4 | 開 PR 時故意讓 `report.test.ts` 的一個預期值錯 | CI 失敗 | AC4 |
 | T3 | 故意把 `SLOT_TIMES` 和 cron 改成不一致 | 測試失敗或註解指引看得到另外兩處 | AC3 |
 
 ## 待確認
 
 - 延遲門檻是 12 還是 24 小時；超過時只通知，還是也寫一筆 failed 紀錄
 - 時段一致性用註解指引就好，還是要加測試
+- Edge Function 的測試與型別檢查要不要擋合併（加進必過的檢查）

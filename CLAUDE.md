@@ -31,5 +31,6 @@
 ## 流程
 
 - 每張功能卡一個分支、一個 PR；PR 要通過「lint 與建置」「資料庫權限測試」才能合併（main 有分支保護，管理員也一樣）
+- PR 合併後，在 GitHub issue 與 `docs/issue/` 的 md 兩邊勾選已驗證的驗收條件；還沒驗證的不勾，在該條後面註明原因與預計確認的時間；issue 檔移到 `docs/issue/archive/`
 - 會寫入正式 Supabase（`--remote`）、改 GitHub 設定、發 PR 留言等對外動作，先問 Ella
 - 不在 commit、PR、留言加 AI 工具署名
