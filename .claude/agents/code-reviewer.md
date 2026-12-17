@@ -20,7 +20,7 @@ tools: Read, Grep, Glob, Bash
 
 依序讀，對照實作：
 
-1. PR 描述「相關 issue」對應的 `docs/issue/issue-*.md`：驗收條件、規則或規格、已確認、不在本次範圍
+1. PR 描述「相關 issue」對應的 GitHub issue（`gh issue view <n>`；還沒發布的讀 `docs/issue/issue-*.md`）：驗收條件、規則或規格、已確認、不在本次範圍
 2. `README.md`、`CLAUDE.md`
 3. 畫面：`docs/design/ui-rules.md` 與「存股小帳本 原型」（https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2）
 4. 派工時提供的已定案事項

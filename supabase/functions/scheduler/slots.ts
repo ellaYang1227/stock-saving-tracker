@@ -1,4 +1,4 @@
-// 各工作的時段（台北時間），對照 docs/issue/issue-us-0-3.md〈排程時段〉
+// 各工作的時段（台北時間），對照 https://github.com/ellaYang1227/stock-saving-tracker/issues/7〈排程時段〉
 export const JOBS = ['tw-close', 'tw-retry', 'us-close', 'us-retry', 'fx'] as const
 export type Job = (typeof JOBS)[number]
 

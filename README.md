@@ -102,7 +102,7 @@ stock-saving-tracker/
 ├── docs/
 │   ├── code-review/              # PR 審查完整版（不進版控）
 │   ├── design/                   # 介面規則與 App 圖示原始檔
-│   └── issue/                    # 功能卡規格；batch/ 放批次清單與規格紀錄，archive/ 放已完成的
+│   └── issue/                    # 還沒結案的 issue 檔；batch/ 放批次清單與規格紀錄，archive/ 放 GitHub 已結案的
 ├── public/icons/                 # 由 npm run icons 產生，請勿手改
 ├── scripts/                      # 開發用的 Node 腳本
 ├── src/
@@ -215,7 +215,7 @@ Cloudflare Pages 的設定：Project name `stock-saving-tracker`（不能改名�
 
 ### 排程
 
-每天定時抓股價、匯率。Supabase Cron 為主，GitHub Actions 備援；時段與規則見 `docs/issue/issue-us-0-3.md`。
+每天定時抓股價、匯率。Supabase Cron 為主，GitHub Actions 備援；時段與規則見 [US-0.3（#7）](https://github.com/ellaYang1227/stock-saving-tracker/issues/7)〈排程時段〉。
 
 | 位置 | 內容 |
 |---|---|
@@ -271,7 +271,7 @@ ECharts 只從 `src/lib/echarts.ts` 引入用到的圖表類型，`src/component
 
 | 文件 | 位置 |
 |---|---|
-| 功能規格（每張功能卡） | `docs/issue/` |
+| 功能規格（每張功能卡） | GitHub issue（還沒發布的在 `docs/issue/`） |
 | 規格紀錄（決定過的事） | `docs/issue/batch/stock-app-規格紀錄.md` |
 | 介面規則 | `docs/design/ui-rules.md` |
 | 畫面原型 | https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2 |

@@ -23,19 +23,19 @@
       "file": "epic-e0.md",
       "issues": [
         {
-          "file": "issue-us-0-1.md",
+          "file": "archive/issue-us-0-1.md",
           "priority": "M",
           "milestone": "Phase 1 · MVP",
           "type": "feature"
         },
         {
-          "file": "issue-us-0-2.md",
+          "file": "archive/issue-us-0-2.md",
           "priority": "M",
           "milestone": "Phase 1 · MVP",
           "type": "feature"
         },
         {
-          "file": "issue-us-0-3.md",
+          "file": "archive/issue-us-0-3.md",
           "priority": "M",
           "milestone": "Phase 1 · MVP",
           "type": "feature"
