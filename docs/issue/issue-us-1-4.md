@@ -21,10 +21,17 @@
 ## 已確認
 
 - 表單送出中整個停用：欄位與按鈕都不能操作，停用時淡化、不變灰（維持原本顏色），焦點留在送出按鈕；做在共用表單元件，之後的新增、編輯表單都照用（Ella，2026-12-17）
+- 在欄位按 Enter 送出時，焦點一樣移到送出按鈕；送出失敗時移到第一個出錯的欄位（Ella，2026-12-18）
 
 ## 技術備註
 
 - 本卡安裝 React Hook Form、Zod，建立共用欄位元件（標籤、錯誤訊息、焦點樣式照 `docs/design/ui-rules.md`）；手續費等驗證規則寫成共用的 Zod schema，之後 Edge Function 也能沿用（2026-12-15 決定，見規格紀錄）
-- 送出中停用：欄位用 React Hook Form 的 `isSubmitting` 搭配 `<fieldset disabled>`。送出按鈕若設 `disabled`，瀏覽器會把焦點移走，所以按鈕放在 fieldset 外、改用 `aria-disabled="true"` 並擋掉重複送出，焦點才留得住；淡化用透明度，不換成灰色
+- 送出中停用：
+  - 欄位與送出以外的按鈕（取消、刪除）放在 `<fieldset disabled={isSubmitting}>` 裡，一起停用
+  - 只有送出按鈕放在 fieldset 外，但仍在 `<form>` 裡（放到 form 外要加 `form` 屬性）；送出中用 `aria-disabled="true"`，不用 `disabled`（`disabled` 會讓瀏覽器把焦點移走）
+  - 焦點：submit 處理一開始先用 ref 把焦點移到送出按鈕，再讓欄位停用；在欄位按 Enter 送出時焦點也會留在按鈕上，否則被停用的輸入框失焦後焦點會掉到 body。送出失敗時把焦點移到第一個出錯的欄位（Ella，2026-12-18）
+  - 重複送出：在 onSubmit 依 `isSubmitting` 擋掉。React Hook Form 的 `handleSubmit` 本身不防重複送出，`aria-disabled` 也擋不掉 Enter、Space 和點擊
+  - 淡化：fieldset 與送出按鈕（`aria-disabled:` 樣式）用同樣的透明度，不換成灰色；停用欄位不要再疊上瀏覽器預設的灰色或透明度（iOS Safari 的 `-webkit-text-fill-color`、`opacity`）
+  - 實作時實測（390×844、360 寬與 iOS Safari）：在欄位按 Enter 送出後 `document.activeElement` 是送出按鈕；取消按鈕點不到；送出按鈕和欄位一起淡化、不變灰；`<fieldset>` 預設的 `min-inline-size: min-content` 不會在 360 寬撐出水平捲軸
 - Edge Function 目前以 `npm:zod@4` 載入（只鎖大版本，PR #24）；安裝前端的 Zod 時統一兩邊的版本，並決定共用 schema 放在哪裡（PR #24 審查追蹤事項，2026-12-17）
 - 本卡是第一個登入後寫入資料的功能：完成後回頭確認 [#6 US-0.2](https://github.com/ellaYang1227/stock-saving-tracker/issues/6) AC6（T9，見 [#6 驗收紀錄](https://github.com/ellaYang1227/stock-saving-tracker/issues/6#issuecomment-7720940009)），通過就在 GitHub #6 與 `docs/issue/archive/issue-us-0-2.md` 兩邊打勾（PR #32 審查 D1，2026-12-17）
