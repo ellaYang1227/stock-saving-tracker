@@ -36,4 +36,4 @@
 ## 待確認
 
 - 換匯當天沒有台銀牌告（假日、還沒抓到）時，用前一個有牌告的日子，還是不估算
-- 台銀即期賣出由哪張卡抓取：排程有匯率時段（https://github.com/ellaYang1227/stock-saving-tracker/issues/7〈排程時段〉），但 US-8.1、US-8.2 只抓股價與除權息，目前沒有卡負責抓匯率
+- 台銀即期賣出由哪張卡抓取：排程有匯率時段（https://github.com/ellaYang1227/stock-saving-tracker/issues/7〈排程時段〉），但 US-8.1〈每日股價更新〉、US-8.2〈除權息自動抓取〉只抓股價與除權息，目前沒有卡負責抓匯率
