@@ -18,7 +18,7 @@
 
 ## 表單
 
-- React Hook Form＋Zod（2026-12-15 決定）。US-1.4 安裝並建立共用欄位元件，之後的表單都用它
+- React Hook Form＋Zod（2026-12-15 決定）。US-0.4 安裝並建立共用欄位與表單元件，之後的表單都用它（2026-12-18 從 US-1.4 移過來）
 - 驗證規則寫成 Zod schema，前端與 Edge Function 共用同一份
 - 錯誤訊息顯示在欄位下方，用 `aria-describedby` 和欄位關聯
 
