@@ -25,4 +25,5 @@
 ## 技術備註
 
 - 手續費等欄位的驗證規則照 US-0.4 的做法寫成 Zod schema，並列出和資料庫限制的對照
+- 本卡是第一個寫入資料的表單：用券商帳戶表實測 US-0.4 留下的三項：資料庫擋下的錯誤（`23514`、`23505`）顯示在對應欄位下方、編輯或刪除被 RLS 擋下回 0 筆時顯示送出失敗、連按兩次 Enter 只送出一次；通過就回頭勾 US-0.4 AC3（PR #39 審查 D1，2026-12-18）
 - 本卡是第一個登入後寫入資料的功能：完成後回頭確認 [#6 US-0.2](https://github.com/ellaYang1227/stock-saving-tracker/issues/6) AC6（T9，見 [#6 驗收紀錄](https://github.com/ellaYang1227/stock-saving-tracker/issues/6#issuecomment-7720940009)），通過就在 GitHub #6 與 `docs/issue/archive/issue-us-0-2.md` 兩邊打勾（PR #32 審查 D1，2026-12-17）
