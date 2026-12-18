@@ -26,6 +26,7 @@
 ## 技術備註
 
 - 本卡安裝 React Hook Form、Zod，建立共用欄位元件（標籤、錯誤訊息、焦點樣式照 `docs/design/ui-rules.md`）；手續費等驗證規則寫成共用的 Zod schema，之後 Edge Function 也能沿用（2026-12-15 決定，見規格紀錄）
+- 驗證分兩層：前端用 Zod 擋下並顯示在欄位下方；送出後由資料庫的 check constraint 與 RLS 把關（表單直接用 supabase-js 寫入，不經 Edge Function）。建共用 schema 時列出每條欄位規則與對應的資料庫限制，兩邊要一致：前端較寬鬆時使用者會被資料庫擋下、只看到籠統的錯誤；較嚴格時資料庫接受的值卻送不出去。審查時一併對照
 - 送出中停用：
   - 欄位與送出以外的按鈕（取消、刪除）放在 `<fieldset disabled={isSubmitting}>` 裡，一起停用
   - 只有送出按鈕放在 fieldset 外，但仍在 `<form>` 裡（放到 form 外要加 `form` 屬性）；送出中用 `aria-disabled="true"`，不用 `disabled`（`disabled` 會讓瀏覽器把焦點移走）
