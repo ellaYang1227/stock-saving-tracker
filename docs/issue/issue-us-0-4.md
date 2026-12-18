@@ -24,6 +24,21 @@
 - [ ] AC9 做成共用元件，所有功能卡直接沿用，不各自實作
 - [ ] AC10 原型展示：手機框外的「狀態」選單切換載入中／失敗／沒有資料，「送出」選單切換送出成功／失敗
 
-## 待確認
+## 已確認
 
-- 共用表單元件原本決定在 US-1.4 建立（2026-12-15：「US-1.4 安裝並建立共用欄位元件，之後的表單都用它」；送出中停用、焦點、驗證分兩層等細節也記在 US-1.4〈技術備註〉）。AC2、AC3、AC8、AC9 的表單部分改由這張做，還是仍在 US-1.4 做、這張只做畫面狀態與提示卡
+- 表單相關的部分（送出中停用、欄位錯誤、驗證兩層、共用元件）由這張建立，US-1.4 直接拿來用；這張是基礎建設，先做（Ella，2026-12-18）
+- 表單送出中整個停用：欄位與按鈕都不能操作，停用時淡化、不變灰（維持原本顏色），焦點留在送出按鈕；做在共用表單元件，之後的新增、編輯表單都照用（Ella，2026-12-17）
+- 在欄位按 Enter 送出時，焦點一樣移到送出按鈕；送出失敗時移到第一個出錯的欄位；沒有欄位出錯的失敗（網路斷線、伺服器錯誤）焦點留在送出按鈕（Ella，2026-12-18）
+
+## 技術備註
+
+- 本卡安裝 React Hook Form、Zod，建立共用欄位元件與表單元件（標籤、錯誤訊息、焦點樣式照 `docs/design/ui-rules.md`）；驗證規則寫成共用的 Zod schema，之後 Edge Function 也能沿用（2026-12-15 決定，見規格紀錄）；2026-12-18 改由本卡建立，US-1.4 直接用
+- 驗證分兩層：前端用 Zod 擋下並顯示在欄位下方；送出後由資料庫的 check constraint 與 RLS 把關（表單直接用 supabase-js 寫入，不經 Edge Function）。建共用 schema 時列出每條欄位規則與對應的資料庫限制，兩邊要一致：前端較寬鬆時使用者會被資料庫擋下、只看到籠統的錯誤；較嚴格時資料庫接受的值卻送不出去。審查時一併對照。資料庫錯誤依限制名稱對應欄位：check 違規（`23514`）、唯一值違規（`23505`）的錯誤帶有限制名稱，對照表對到的顯示在該欄位下方，對不到的顯示成表單層級的送出失敗；限制名稱從 `error.message` 的 `constraint "<名稱>"` 取出（supabase-js 的錯誤只有 `message`、`details`、`hint`、`code`，沒有獨立欄位）；`details` 含整列資料（含金額），不顯示、不記錄。新 migration 的限制要明確命名（`constraint <表>_<欄位>_<規則>`）；既有限制沿用 Postgres 自動產生的名稱（單一欄位 check 是 `<表>_<欄位>_check`、unique 是 `<表>_<欄位…>_key`），對照表照此填寫，不另開 migration 改名。編輯、刪除被 RLS 的 `using` 擋下時不會回錯誤，只回 0 筆，回傳 0 筆要當成失敗
+- 送出中停用：
+  - 欄位與送出以外的按鈕（取消、刪除）放在 `<fieldset disabled={isSubmitting}>` 裡，一起停用
+  - 只有送出按鈕放在 fieldset 外，但仍在 `<form>` 裡（放到 form 外要加 `form` 屬性）；送出中用 `aria-disabled="true"`，不用 `disabled`（`disabled` 會讓瀏覽器把焦點移走）
+  - 焦點：在 `<form onSubmit>` 裡、呼叫 `handleSubmit` 之前，先用 ref 把焦點移到送出按鈕，再讓欄位停用；不要寫在傳給 `handleSubmit` 的回呼裡（那時 `isSubmitting` 已經是 true、欄位已停用，焦點會掉到 body）。在欄位按 Enter 送出時焦點也會留在按鈕上。送出失敗時移到第一個出錯的欄位，沒有欄位出錯時留在送出按鈕（Ella，2026-12-18）
+  - 重複送出：同樣在 `<form onSubmit>`、呼叫 `handleSubmit` 之前擋掉，用 ref 記錄送出中，不靠 render 當下拿到的 `isSubmitting`（兩次很快的送出可能都讀到 false）。`await handleSubmit(onValid)(event)` 用 try/finally 包起來，在 finally 清掉 ref，涵蓋驗證失敗、送出失敗與成功，否則前端驗證失敗後就再也送不出去。React Hook Form 的 `handleSubmit` 本身不防重複送出，`aria-disabled` 也擋不掉 Enter、Space 和點擊
+  - 淡化：fieldset 與送出按鈕（`aria-disabled:` 樣式）用同樣的透明度，不換成灰色；停用欄位不要再疊上瀏覽器預設的灰色或透明度（iOS Safari 的 `-webkit-text-fill-color`、`opacity`）
+  - 實作時實測（390×844、360 寬與 iOS Safari）：在欄位按 Enter 送出後 `document.activeElement` 是送出按鈕；取消按鈕點不到；送出按鈕和欄位一起淡化、不變灰；`<fieldset>` 預設的 `min-inline-size: min-content` 不會在 360 寬撐出水平捲軸；送出失敗後 `document.activeElement` 是第一個出錯的欄位，沒有欄位出錯時是送出按鈕；連按兩次 Enter 只送出一次；資料庫擋下的錯誤顯示在對應欄位下方
+- Edge Function 目前以 `npm:zod@4` 載入（只鎖大版本，PR #24）；安裝前端的 Zod 時統一兩邊的版本，並決定共用 schema 放在哪裡（PR #24 審查追蹤事項，2026-12-17）

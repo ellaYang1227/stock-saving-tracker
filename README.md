@@ -257,7 +257,7 @@ ECharts 只從 `src/lib/echarts.ts` 引入用到的圖表類型，`src/component
 | 樣式 | Tailwind CSS | 顏色用 `src/index.css` 的變數，取自原型 |
 | 路由 | React Router | |
 | 伺服器資料 | TanStack Query | 伺服器資料不複製到 `useState` |
-| 表單 | React Hook Form＋Zod | US-1.4 起使用；驗證規則前端與 Edge Function 共用 |
+| 表單 | React Hook Form＋Zod | US-0.4 起使用；驗證規則前端與 Edge Function 共用 |
 | 圖表 | Apache ECharts | 按需引入、延遲載入 |
 | PWA | vite-plugin-pwa | 提示更新 |
 | 後端與登入 | Supabase | Postgres＋RLS、Google 登入、Edge Functions、Cron、Vault |
