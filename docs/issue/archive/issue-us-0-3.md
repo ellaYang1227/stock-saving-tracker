@@ -101,7 +101,7 @@ Supabase Cron 用 UTC 設定，每天都跑（週末、國定假日是否抓取�
 ## 驗收條件
 
 - [x] AC1 建立 Supabase Edge Function 與 Cron 的排程骨架，五個時段依〈排程時段〉的台北時間執行，抓取邏輯由 US-8.1 等功能卡實作
-- [ ] AC2 GitHub Actions 建立備援排程：當天該時段沒有成功紀錄時補跑；備援每天呼叫 Supabase，避免免費專案閒置被暫停（T5 觀察中：備援延遲問題 2026-12-17 由 PR #27 修正，預計 2026-12-18 查 12-17 之後的備援紀錄，日期正確就打勾）
+- [x] AC2 GitHub Actions 建立備援排程：當天該時段沒有成功紀錄時補跑；備援每天呼叫 Supabase，避免免費專案閒置被暫停
 - [x] AC3 每次執行記錄成功／失敗與時間，只有後端能寫入、使用者讀不到，保留 90 天；最後仍失敗時發 Discord 通知
 - [x] AC4 PR 自動執行 lint、型別檢查、建置與資料庫權限測試，未通過不可合併（main 分支保護）
 - [x] AC5 排程密碼存放在 GitHub Secrets 與 Supabase（Edge Function secrets、Vault），repo 與前端打包檔沒有排程密碼與 service role 金鑰；沒有密碼的呼叫被拒絕
