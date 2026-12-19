@@ -7,4 +7,4 @@
 
 ## 功能說明
 
-專案基礎建設相關的 3 張 issue，橫跨 Phase 1 · MVP。子議題列在這張 issue 的 Sub-issues。
+專案基礎建設相關的 4 張 issue，橫跨 Phase 1 · MVP。子議題列在這張 issue 的 Sub-issues。
