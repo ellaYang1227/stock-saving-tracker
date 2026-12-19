@@ -20,8 +20,4 @@
 
 ## 已確認
 
-- 抓取台銀匯率由本卡負責，排程用既有的匯率時段（台北 17:00）；US-10.3〈換匯與美元現金〉的估算用這裡抓的即期賣出（Ella，2026-12-19）
-
-## 技術備註
-
-- 匯率時段的排程已經在跑，但 `supabase/functions/scheduler/index.ts` 的 `fx` 還是空函式，本卡實作抓取並寫入 `exchange_rates`（時段見 https://github.com/ellaYang1227/stock-saving-tracker/issues/7〈排程時段〉）
+- 台銀匯率由 US-2.1〈買賣紀錄（含零股）〉負責抓取，本卡直接用（Ella，2026-12-19）
