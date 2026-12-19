@@ -10,18 +10,18 @@
   --color-primary: var(--primary);
 }
 
-/* 顏色取自原型；手動切換深淺色由 US-9.3 處理，這裡先跟隨系統 */
+/* 顏色取自原型，延伸色的算法見 docs/design/ui-rules.md〈延伸色〉；手動切換深淺色由 US-9.3 處理，這裡先跟隨系統 */
 :root {
   color-scheme: light dark;
 
   --bg: #f3f6fb;
   --ink: #0b1220;
   --mute: #55607a;
-  --line: rgb(47 107 255 / 18%);
-  --accent: #1f55e0;
+  --line: rgb(47 107 255 / 12%);
+  --accent: #285bd9;
 
   /* 主要按鈕底色，配白字；深淺色共用 */
-  --primary: #1e3a8a;
+  --primary: #1a3b8c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -29,7 +29,7 @@
     --bg: #070a12;
     --ink: #e8eef8;
     --mute: #8e9ab3;
-    --line: rgb(148 180 255 / 18%);
+    --line: rgb(148 180 255 / 16%);
     --accent: #7dd3fc;
   }
 }
