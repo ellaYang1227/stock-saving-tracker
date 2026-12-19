@@ -81,3 +81,6 @@
 
 - US-10.3 換匯估算：換匯當天沒有台銀牌告（例如假日）或還沒抓到時，用前一個有牌告的日子，並顯示匯率日期。台銀匯率由 US-2.1〈買賣紀錄（含零股）〉負責抓取，用既有的 17:00 匯率時段（US-2.1 在 Phase 1 就要換算台幣，是第一張需要匯率的卡）；US-10.1、US-10.3 直接用。
 - 台銀匯率同時存即期買入與即期賣出（US-2.1 AC8）：換匯估算用即期賣出，持股換算台幣用即期買入；US-10.1 AC1 的「即時匯率」改成最近一次抓到的台銀即期買入匯率，並顯示匯率日期（PR #40 審查）。
+- 匯率其餘四件：美股買進換算台幣用即期賣出、賣出用即期買入（US-2.1 AC1）；補登 App 上線前的日期由使用者自己填匯率，不回補歷史匯率（US-2.1、US-10.3）；美元現金換算台幣用即期買入（US-10.3 AC3）；US-10.2 AC2「當日匯率」改成最近一次抓到的台銀即期買入匯率，並顯示匯率日期。
+- 開發順序：排程每日檢查驗收（https://github.com/ellaYang1227/stock-saving-tracker/issues/29〈驗收條件〉，12-21）→ 排程後續整理（https://github.com/ellaYang1227/stock-saving-tracker/issues/28〈驗收條件〉）→ US-0.4 → App 更新保留填寫內容（https://github.com/ellaYang1227/stock-saving-tracker/issues/12〈驗收條件〉）→ US-1.4。
+- US-0.4 補齊內容並發布：https://github.com/ellaYang1227/stock-saving-tracker/issues/41〈待確認〉列了 7 件，開始做之前決定。
