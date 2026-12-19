@@ -45,3 +45,7 @@
 - 匯率時段的排程已經在跑，但 `supabase/functions/scheduler/index.ts` 的 `fx` 還是空函式，本卡實作抓取並寫入 `exchange_rates`；這張表目前每天只能存一個 `rate`，要加 migration 才能同時存即期買入與賣出（時段見 https://github.com/ellaYang1227/stock-saving-tracker/issues/7〈排程時段〉）
 - `transactions` 沒有匯率欄位，要加 migration，每筆美股交易都存換算匯率（自動帶入的存加減點差後的值，自己填的照填）與匯率日期（PR #42 審查 D1）
 - 表單沿用 US-0.4（https://github.com/ellaYang1227/stock-saving-tracker/issues/41〈技術備註〉）建立的 React Hook Form＋Zod 共用欄位元件（2026-12-15 決定，2026-12-18 改由 US-0.4 建立，見規格紀錄）
+
+## 待確認
+
+- **編輯已存的美股交易時，換算匯率要不要重算**：建議改了交易日或買賣別才重新帶入，只改其他欄位時不動；自己填的匯率沒有牌告日期，匯率日期留空，畫面標「自填」（PR #42 審查 Q1）
