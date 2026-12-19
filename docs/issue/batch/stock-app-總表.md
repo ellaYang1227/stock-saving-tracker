@@ -11,7 +11,7 @@
 | 1 | US-0.1 前端專案骨架與部署 | Must（M） | E0 | Phase 1 · MVP | 功能 | 7 | 0 | #5 |
 | 2 | US-0.2 Supabase 後端與登入設定 | Must（M） | E0 | Phase 1 · MVP | 功能 | 7 | 0 | #6 |
 | 3 | US-0.3 排程框架與 CI | Must（M） | E0 | Phase 1 · MVP | 功能 | 5 | 0 | #7 |
-| 4 | US-0.4 共用畫面狀態與回饋 | Must（M） | E0 | Phase 1 · MVP | 功能 | 10 | 7 | #41 |
+| 4 | US-0.4 共用畫面狀態與回饋 | Must（M） | E0 | Phase 1 · MVP | 功能 | 10 | 5 | #41 |
 | **Epic** | **E1 帳號與引導** | | | | | | 未發布 |
 | 5 | US-1.1 Google 帳號登入 | Must（M） | E1 | Phase 1 · MVP | 功能 | 4 | 5 | 未發布 |
 | 6 | US-1.4 券商帳戶與手續費 | Must（M） | E1 | Phase 1 · MVP | 功能 | 5 | 0 | 未發布 |
