@@ -15,8 +15,8 @@ export default defineConfig({
       // 新版下載好後先等待，使用者按「更新」或把 App 全部關掉再開才換上，避免填到一半的表單被重新整理
       registerType: 'prompt',
       // 第一次開啟的頁面也由 service worker 控制，按「更新」才會生效
-      // 預設只快取 js、css、html，加上 woff2 離線時字型才不會變
-      workbox: { clientsClaim: true, globPatterns: ['**/*.{js,css,html,woff2}'] },
+      // 預設不含 woff2，加上後離線時字型才不會變
+      workbox: { clientsClaim: true, globPatterns: ['**/*.{js,wasm,css,html,woff2}'] },
       manifest: {
         id: '/',
         name: '存股小帳本',
