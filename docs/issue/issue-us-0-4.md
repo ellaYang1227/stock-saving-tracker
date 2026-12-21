@@ -70,7 +70,7 @@
 - 帶動作按鈕的提示卡：`src/components/UpdatePrompt.tsx`、`src/features/auth/SignInErrorNotice.tsx` 改用共用提示卡元件（動作按鈕選填）。按鈕樣式：14px 粗體白字、圓角 12px、左右內距 12px。底色深淺色共用（藍綠 `#0B7FA3`、紅 `#C62828`，白字對比 4.59、5.62），和會隨模式變亮的文字、外框顏色分開設變數；深色模式的細框用 `box-shadow: inset 0 0 0 1px`，藍綠 `#67E8F9`、紅 `#FF6B6B` 各 25% 濃度，不增加高度，淺色模式沒有框。會一直停留，所以顯示時頁面底部要多留空間，不蓋住最後一行內容
 - 共用欄位與按鈕的尺寸：一般 46px、小 36px，圓角 12px、左右內距 12px；字級照 `docs/design/ui-rules.md`〈字級〉〈按鈕〉，圓角照〈圓角〉（2026-12-21）。設定頁的「帳號」標題（`src/features/auth/AccountSection.tsx`）從 18px 改成 16px 粗體
 - 按鈕文字垂直置中：以文字本身的高度置中（`line-height: 1` 加 `text-box: trim-both cap alphabetic`，不支援的瀏覽器退回一般置中），不受字型上下留白影響；46px 與 36px 的按鈕都一樣
-- 按鈕高度：設定頁的「使用 Google 帳戶登入」（`src/features/auth/AccountSection.tsx`）從 44px 改成 46px、左右內距從 20px 改成 12px；「更新」（實心按鈕）與「再試一次」（目前是純文字連結）從 44px 改成 36px 實心按鈕，用透明的延伸範圍讓可點範圍至少 44px
+- 按鈕高度：設定頁的「使用 Google 帳戶登入」（`src/features/auth/AccountSection.tsx`）從 44px 改成 46px、左右內距從 20px 改成 12px、字級維持 14px（Google 品牌規範）；「更新」（實心按鈕）與「再試一次」（目前是純文字連結）從 44px 改成 36px 實心按鈕，用透明的延伸範圍讓可點範圍至少 44px
 - 登出按鈕：`src/features/auth/AccountSection.tsx` 目前是深藍實心，改成原型帳號卡的純文字按鈕（`.ib`：沒有底色與外框、一般字重；字級由原型的 15px 換算成 16px），放在帳號資訊右側，可點範圍至少 44px。文字用 `--accent`（淺色 `#285BD9`，在頁面底色上對比 5.40；原型原本的 `#2F6BFF` 只有 4.15，未達 AA）
 - 登入、登出失敗：`src/features/auth/AccountSection.tsx` 目前在按鈕下方用 `<p role="alert">` 顯示，改成呼叫共用的錯誤提示卡，原本那行移除
 - 輸入框聚焦：外框 `var(--acc)`，光暈 `0 0 0 3px` 用同色，濃度淺色 20%、深色 25%；錯誤時兩者都換成紅色。共用欄位元件統一處理，不各自設定
