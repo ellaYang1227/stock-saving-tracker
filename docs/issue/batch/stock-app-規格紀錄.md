@@ -103,7 +103,7 @@
 - App 的英文與數字改用 Space Grotesk，和原型一致；中文維持 Noto Sans TC。
 - 原型的一般按鈕高度改成 46px（原本實心 47.5px、有框 50.5px），和 ui-rules.md〈按鈕〉一致。
 - 字級收斂成 9 級（11、12、13、14、16、18、20、24、30px），圓角收斂成 4、8、12、20px 與全圓，原型依換算表調整（ui-rules.md〈字級〉〈圓角〉）。卡片標題維持 16px 粗體，和 16px 內文用粗細區分，不放大到 18px（前後對照：https://claude.ai/artifact/AVahGiYUCMcMJzSQCr83Ci）。
-- 按鈕與輸入框共用兩種尺寸：一般 46px、小 36px，左右內距 12px（ui-rules.md〈按鈕〉，US-0.4 一起做）。
+- 按鈕與輸入框共用兩種尺寸：一般 46px、小 36px，左右內距 12px（ui-rules.md〈按鈕〉，US-0.4 一起做）。欄位只提供按鈕有的尺寸（預設、`sm`），按鈕沒有 `lg`，欄位也不提供。
 - Google 登入按鈕字級維持 14px，不跟一般按鈕的 16px，照 Google 品牌規範（ui-rules.md〈按鈕〉）。
 - 數據格四邊內距 16px，和卡片一致，不照換算表的 10 → 12（ui-rules.md〈間距〉）。
 - 總覽「下一筆股利」卡改成兩行：第一行「下一筆除息 12/10 · 3 天後」，第二行股票代號與名稱，日期不再接在名稱後面（前後對照：https://claude.ai/artifact/Sc12Xc7uJWAYvc4nPdPmKt）。
