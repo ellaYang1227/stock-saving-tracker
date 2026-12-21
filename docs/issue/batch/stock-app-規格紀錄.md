@@ -95,3 +95,15 @@
 - 淺色模式的藍色文字統一用 `#1F55E0`：原型的純文字按鈕與分頁列選中的文字原本是 `#2F6BFF`，在頁面底色上對比 4.15、未達 AA；圖表、漸層與深色模式不變（ui-rules.md〈色彩與字型〉，前後對照：https://claude.ai/artifact/FxJw1dKnXUidxrMzJrhg4x）。
 - 設定頁登入、登出失敗改用錯誤提示卡，停留到按 × 關閉，不再用按鈕下方的一行字（US-0.4 AC4）。
 - 顏色收斂：延伸色一律用基準色加黑、加白或調透明度，級距固定；漸層終點的亮青 `#22D3EE` 與深色的連結藍 `#7DD3FC` 保留。淺色的藍色文字改為 `#285BD9`（取代同日決定的 `#1F55E0`），主要按鈕改為 `#1A3B8C`（ui-rules.md〈延伸色〉，前後對照：https://claude.ai/artifact/MXqBWkXTxzqPLKweKUN4pX）。
+
+2026-12-21
+
+- 間距統一成 4 的倍數，1px、2px 只用在文字與圖示的微調，底部分頁列維持 78px；原型依換算表調整（ui-rules.md〈間距〉，前後對照：https://claude.ai/artifact/6776BUcnXAtjjvAv578aTr）。
+- 有正負號的金額與百分比一律正紅負綠，股利與匯差也是，藍綠色不用在損益上：個股頁「報酬拆解」的股利、「股利回收成本」、跨市場資產的匯差由藍綠改成紅色（ui-rules.md〈色彩與字型〉，前後對照：https://claude.ai/artifact/WaD4R7BQ4Fmnk1Y9JUGdiA）。
+- App 的英文與數字改用 Space Grotesk，和原型一致；中文維持 Noto Sans TC。
+- 原型的一般按鈕高度改成 46px（原本實心 47.5px、有框 50.5px），和 ui-rules.md〈按鈕〉一致。
+- 字級收斂成 9 級（11、12、13、14、16、18、20、24、30px），圓角收斂成 4、8、12、20px 與全圓，原型依換算表調整（ui-rules.md〈字級〉〈圓角〉）。卡片標題維持 16px 粗體，和 16px 內文用粗細區分，不放大到 18px（前後對照：https://claude.ai/artifact/AVahGiYUCMcMJzSQCr83Ci）。
+- 按鈕兩種尺寸：預設 46px、`sm` 36px，左右內距 12px。欄位只做預設 46px，高度、內距、字級、圓角和預設按鈕相同；不做 `sm`，因為 iPhone 小於 16px 的輸入框會自動放大，按鈕和欄位的字級無法一致（ui-rules.md〈按鈕〉，US-0.4 一起做）。
+- Google 登入按鈕字級維持 14px，不跟一般按鈕的 16px，照 Google 品牌規範（ui-rules.md〈按鈕〉）。
+- 數據格四邊內距 16px，和卡片一致，不照換算表的 10 → 12（ui-rules.md〈間距〉）。
+- 總覽「下一筆股利」卡改成兩行：第一行「下一筆除息 12/10 · 3 天後」，第二行股票代號與名稱，日期不再接在名稱後面（前後對照：https://claude.ai/artifact/Sc12Xc7uJWAYvc4nPdPmKt）。

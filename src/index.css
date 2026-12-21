@@ -1,7 +1,9 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/space-grotesk';
 
 @theme {
-  --font-sans: 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+  /* 英文與數字用 Space Grotesk，中文沒有字符，落到後面的字型 */
+  --font-sans: 'Space Grotesk Variable', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
   --color-bg: var(--bg);
   --color-ink: var(--ink);
   --color-mute: var(--mute);

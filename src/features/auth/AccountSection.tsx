@@ -18,7 +18,7 @@ export function AccountSection() {
           className={`mt-3 flex min-h-11 items-center rounded-xl px-5 disabled:opacity-60 ${
             user
               ? 'bg-primary font-bold text-white'
-              : 'gap-2.5 border border-[#747775] bg-white text-sm font-medium text-[#1f1f1f]'
+              : 'gap-3 border border-[#747775] bg-white text-sm font-medium text-[#1f1f1f]'
           }`}
           disabled={isPending}
           onClick={() => mutate()}
