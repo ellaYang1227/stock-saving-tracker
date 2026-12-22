@@ -38,6 +38,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       key: ++nextAnnouncementKey,
       toastId: id,
       text: [options.title, options.description].filter(Boolean).join('。'),
+      closeOnRouteChange: toast.closeOnRouteChange,
     }
     setAnnouncements((current) =>
       options.kind === 'err' ? { ...current, alert: announcement } : { ...current, status: announcement },
@@ -53,7 +54,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       return
     }
     setToasts((list) => list.filter((toast) => !toast.closeOnRouteChange))
-    setAnnouncements(NO_ANNOUNCEMENTS)
+    // 只清掉跟著卡片一起關閉的；換頁不關的（成功、一般資訊、有新版本）留著，先顯示再回上一頁時才唸得完
+    setAnnouncements(({ status, alert }) => ({
+      status: status?.closeOnRouteChange ? null : status,
+      alert: alert?.closeOnRouteChange ? null : alert,
+    }))
   }, [key])
 
   const actions = useMemo(() => ({ show, dismiss }), [show, dismiss])
