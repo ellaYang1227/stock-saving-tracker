@@ -1,6 +1,6 @@
 # 排程備援：各時段後約 37 分鐘檢查（避開整點、半點，GitHub 在這些時間最容易延遲或跳過排程），當天這個工作在 Supabase 沒有成功時補跑一次
 # 每天都會連到 Supabase，同時避免免費專案閒置被暫停
-# 補跑後仍失敗、或連不到 Supabase 時發 Discord 通知；成功（含補跑成功）不通知
+# 補跑後仍失敗、備援比時段晚超過 12 小時（不補跑）、或連不到 Supabase 時發 Discord 通知；成功（含補跑成功）不通知
 # 排程密碼放在 Secret CRON_SECRET；沒設時這個 workflow 什麼都不做
 name: scheduler-backup
 
@@ -67,6 +67,7 @@ jobs:
           echo "HTTP $CODE $BODY"
           if [ "$CODE" != 200 ]; then
             echo "detail=HTTP $CODE $BODY" >> "$GITHUB_OUTPUT"
+            case "$BODY" in *'"status":"too-late"'*) echo "late=true" >> "$GITHUB_OUTPUT" ;; esac
             exit 1
           fi
 
@@ -78,6 +79,7 @@ jobs:
           PROJECT: ${{ vars.PROJECT_NAME }}
           JOB: ${{ steps.run.outputs.job }}
           DETAIL: ${{ steps.run.outputs.detail }}
+          LATE: ${{ steps.run.outputs.late }}
           TEST_FAILURE: ${{ inputs.test_failure }}
           LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -90,6 +92,9 @@ jobs:
             SOURCE="${PROJECT}（${SOURCE}）"
           fi
           TITLE="排程失敗：$JOB（備援補跑後仍失敗）"
+          if [ "$LATE" = true ]; then
+            TITLE="排程失敗：$JOB（備援晚了超過 12 小時，沒有補跑）"
+          fi
           if [ "$TEST_FAILURE" = true ]; then
             TITLE="【測試】$TITLE"
           fi

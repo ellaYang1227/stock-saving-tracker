@@ -198,7 +198,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置 | 不能合併 |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
-| `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord | 不影響合併 |
+| `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；比時段晚超過 12 小時不補跑，直接通知 | 不影響合併 |
 | `discord-notify.yml` | PR、issue 的標籤改變 | PR 審核完成、issue 需協助時通知 Discord | 不影響合併 |
 
 - `main` 有分支保護：上面兩項 CI 檢查沒過不能合併，管理員也一樣；不要求審核人數
@@ -227,7 +227,7 @@ Cloudflare Pages 的設定：Project name `stock-saving-tracker`（不能改名�
 | `.github/workflows/scheduler-backup.yml` | 備援補跑與失敗通知 |
 
 - 每個工作每天一筆紀錄，當天已經成功的不會重跑
-- 手動補跑：Actions → scheduler-backup → Run workflow，選工作；勾「測試失敗通知」會故意用錯的密碼，確認 Discord 收得到（不寫入紀錄）
+- 手動補跑：Actions → scheduler-backup → Run workflow，選工作（比最近一次時段晚超過 12 小時不會補跑，只通知）；勾「測試失敗通知」會故意用錯的密碼，確認 Discord 收得到（不寫入紀錄）
 
 ### PWA 更新
 

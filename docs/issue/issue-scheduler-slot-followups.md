@@ -21,16 +21,16 @@ PR #27 把 `slot_date` 改成「這個工作最近一次應該執行的時段」
 ## 建議做法
 
 - 欄位註解：新的 migration 加 `comment on column public.job_runs.slot_date is '…'`，寫明是「這次執行所屬時段的台北日期」（不改舊 migration）
-- 延遲超過 24 小時：備援帶上「預定的時段」或檢查延遲時間，超過門檻（候選：12 或 24 小時，待確認）就不補跑、回報失敗讓 Discord 通知
-- 時段設定：在 `slots.ts` 的 `SLOT_TIMES` 註解標出另外兩處；或在 `supabase/tests/` 加一個測試比對 `cron.job` 的排程與時段表（待確認）
-- CI：「lint 與建置」加 Deno（例如 `denoland/setup-deno`），跑 `deno test supabase/functions` 與 `deno check supabase/functions/*/index.ts`。兩種做法待確認：加在「lint 與建置」（必過，會擋合併），或另開一個不列為必過的工作（不擋）
+- 延遲超過 24 小時：備援帶上「預定的時段」或檢查延遲時間，超過 12 小時就不補跑，回非 200 讓 Discord 通知，不寫 failed 紀錄
+- 時段設定：加一個 Deno 測試，讀 migration 的 Cron 與 `scheduler-backup.yml` 的排程，和 `SLOT_TIMES` 比對
+- CI：「lint 與建置」加 Deno（例如 `denoland/setup-deno`），跑 `deno test supabase/functions` 與 `deno check supabase/functions/*/index.ts`。加在必過的「lint 與建置」
 
 ## 驗收條件
 
 - [ ] AC1 `job_runs.slot_date` 的資料庫註解說明是「所屬時段的台北日期」
-- [ ] AC2 備援延遲超過門檻時不補跑，回非 200，GitHub 會通知 Discord
-- [ ] AC3 改時段時有明確的指引或測試，三處不一致時看得出來
-- [ ] AC4 PR 的 CI 會跑 Edge Function 的單元測試與型別檢查
+- [ ] AC2 備援延遲超過 12 小時時不補跑、不寫紀錄，回非 200，GitHub 會通知 Discord
+- [ ] AC3 三處時段（`SLOT_TIMES`、migration 的 Cron、`scheduler-backup.yml`）不一致時測試失敗
+- [ ] AC4 「lint 與建置」會跑 Edge Function 的單元測試與型別檢查，失敗時擋合併
 - [ ] 共同：`npx supabase test db` 通過；有新 migration 時推到正式專案（先問 Ella）；做完 AC4 後更新 README〈測試〉表「CI 不跑」的說明
 
 ## 驗收測試
@@ -38,12 +38,12 @@ PR #27 把 `slot_date` 改成「這個工作最近一次應該執行的時段」
 | 編號 | 操作 | 預期 | 對應 |
 |---|---|---|---|
 | T1 | 本機 `db reset` 後查 `col_description` | 看到新的註解 | AC1 |
-| T2 | 以注入時間的測試，讓 tw-close 備援在時段後超過門檻才執行 | 不補跑、回非 200 | AC2 |
-| T3 | 故意把 `SLOT_TIMES` 和 cron 改成不一致 | 測試失敗或註解指引看得到另外兩處 | AC3 |
+| T2 | 以注入時間的測試，讓 tw-close 備援在時段後 11 小時 59 分、12 小時 1 分執行 | 前者照常補跑；後者判定超過門檻、不補跑 | AC2 |
+| T3 | 故意把 `SLOT_TIMES`、migration 的 Cron、`scheduler-backup.yml` 其中一處改成不一致 | 測試失敗，訊息指出哪個工作、哪一處 | AC3 |
 | T4 | 開 PR 時故意讓 `report.test.ts` 的一個預期值錯 | CI 失敗 | AC4 |
 
-## 待確認
+## 已確認
 
-- 延遲門檻是 12 還是 24 小時；超過時只通知，還是也寫一筆 failed 紀錄
-- 時段一致性用註解指引就好，還是要加測試
-- Edge Function 的測試與型別檢查要不要擋合併（加在「lint 與建置」，或另開不必過的工作）
+- 延遲門檻 12 小時；超過時只通知，不寫 failed 紀錄（Ella，2026-12-19）
+- 時段一致性加測試，比對三處（Ella，2026-12-19）
+- Edge Function 的測試與型別檢查加在必過的「lint 與建置」（Ella，2026-12-19）
