@@ -28,7 +28,7 @@ PR #27 把 `slot_date` 改成「這個工作最近一次應該執行的時段」
 ## 驗收條件
 
 - [x] AC1 `job_runs.slot_date` 的資料庫註解說明是「所屬時段的台北日期」
-- [ ] AC2 備援延遲超過 12 小時時不補跑、不寫紀錄，回非 200，GitHub 會通知 Discord
+- [ ] AC2 備援延遲超過 12 小時時不補跑、不寫紀錄，回非 200，GitHub 會通知 Discord（未驗：判斷與回應由單元測試 T2 驗過，合併前在本機與 CI 都通過；Discord 通知要等 GitHub 備援真的晚超過 12 小時才看得到，不在正式環境故意製造延遲。哪天 Discord 收到「備援晚了超過 12 小時，沒有補跑」的通知時回來勾，並補驗收紀錄；目前掛「待驗收」，2026-12-22）
 - [x] AC3 三處時段（`SLOT_TIMES`、migration 的 Cron、`scheduler-backup.yml`）不一致時測試失敗
 - [x] AC4 「lint 與建置」會跑 Edge Function 的單元測試與型別檢查，失敗時擋合併
 - [x] 共同：`npx supabase test db` 通過；有新 migration 時推到正式專案（先問 Ella）；做完 AC4 後更新 README〈測試〉表「CI 不跑」的說明
