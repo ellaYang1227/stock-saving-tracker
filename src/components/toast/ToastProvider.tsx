@@ -2,19 +2,30 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useLocation } from 'react-router'
 import {
   ToastActionsContext,
+  ToastAnnouncementContext,
   ToastListContext,
   type Toast,
+  type ToastAnnouncements,
   type ToastOptions,
 } from '@/components/toast/toastContext'
 
 let nextId = 0
+let nextAnnouncementKey = 0
+
+const NO_ANNOUNCEMENTS: ToastAnnouncements = { status: null, alert: null }
 
 /** 提示卡的狀態；要放在路由裡面，才能在換頁時關閉該關的提示卡 */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([])
+  // 只在新增時更新；收掉一張時清空，不會換成下面那張而把舊的再唸一次
+  const [announcements, setAnnouncements] = useState(NO_ANNOUNCEMENTS)
 
   const dismiss = useCallback((id: string) => {
     setToasts((list) => list.filter((toast) => toast.id !== id))
+    setAnnouncements(({ status, alert }) => ({
+      status: status?.toastId === id ? null : status,
+      alert: alert?.toastId === id ? null : alert,
+    }))
   }, [])
 
   const show = useCallback((options: ToastOptions) => {
@@ -23,6 +34,14 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     const toast: Toast = { ...options, id, sticky, closeOnRouteChange: options.closeOnRouteChange ?? sticky }
     // 新的放最前面，畫面上排在最上面
     setToasts((list) => [toast, ...list.filter((item) => item.id !== id)])
+    const announcement = {
+      key: ++nextAnnouncementKey,
+      toastId: id,
+      text: [options.title, options.description].filter(Boolean).join('。'),
+    }
+    setAnnouncements((current) =>
+      options.kind === 'err' ? { ...current, alert: announcement } : { ...current, status: announcement },
+    )
     return id
   }, [])
 
@@ -34,13 +53,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       return
     }
     setToasts((list) => list.filter((toast) => !toast.closeOnRouteChange))
+    setAnnouncements(NO_ANNOUNCEMENTS)
   }, [key])
 
   const actions = useMemo(() => ({ show, dismiss }), [show, dismiss])
 
   return (
     <ToastActionsContext value={actions}>
-      <ToastListContext value={toasts}>{children}</ToastListContext>
+      <ToastListContext value={toasts}>
+        <ToastAnnouncementContext value={announcements}>{children}</ToastAnnouncementContext>
+      </ToastListContext>
     </ToastActionsContext>
   )
 }

@@ -1,13 +1,10 @@
 import { useContext, useEffect } from 'react'
 import { Button } from '@/components/ui/Button'
 import { AlertCircleIcon, CheckCircleIcon, CloseIcon, InfoCircleIcon } from '@/components/ui/Icons'
-import { ToastListContext, type Toast } from '@/components/toast/toastContext'
+import { ToastAnnouncementContext, ToastListContext, type Toast } from '@/components/toast/toastContext'
 import { useToast } from '@/components/toast/useToast'
 
 const AUTO_DISMISS_MS = 3000
-
-const announcement = (toast: Toast | undefined) =>
-  toast ? [toast.title, toast.description].filter(Boolean).join('。') : ''
 
 /**
  * 分頁列上方 16px 的提示卡，同時多張時往上疊、新的在上面、間距 8px。
@@ -15,13 +12,14 @@ const announcement = (toast: Toast | undefined) =>
  */
 export function ToastViewport() {
   const toasts = useContext(ToastListContext)
+  const { status, alert } = useContext(ToastAnnouncementContext)
   return (
     <>
       <div role="status" className="sr-only">
-        {announcement(toasts.find((toast) => toast.kind !== 'err'))}
+        {status && <span key={status.key}>{status.text}</span>}
       </div>
       <div role="alert" className="sr-only">
-        {announcement(toasts.find((toast) => toast.kind === 'err'))}
+        {alert && <span key={alert.key}>{alert.text}</span>}
       </div>
       {toasts.length > 0 && (
         <div className="flex flex-col gap-2 px-3 pb-4">

@@ -24,3 +24,10 @@ export type ToastActions = {
 
 export const ToastActionsContext = createContext<ToastActions | null>(null)
 export const ToastListContext = createContext<Toast[]>([])
+
+/** 報讀用的最新一則提示；key 每次新增都換，同樣的文字再出現一次也會整個換掉節點、重新唸 */
+export type ToastAnnouncement = { key: number; toastId: string; text: string }
+
+export type ToastAnnouncements = { status: ToastAnnouncement | null; alert: ToastAnnouncement | null }
+
+export const ToastAnnouncementContext = createContext<ToastAnnouncements>({ status: null, alert: null })
