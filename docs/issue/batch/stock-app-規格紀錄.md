@@ -133,3 +133,4 @@
 - 同時多張提示卡（https://github.com/ellaYang1227/stock-saving-tracker/issues/41〈已確認〉）：最下面一張在原型的位置（分頁列上方 16px），往上疊、新的在最上面，卡片之間 8px；上面一張消失時下面的不動，下面一張消失時上面的往下補位。原型設計規範〈提示卡〉已補上（Ella 看過排法圖後確認，2026-12-22）。
 - 前後端共用的 Zod schema 放在哪裡延到 US-1.4 開始前決定；目前前端用 `zod` 4、Edge Function 用 `npm:zod@4`，大版本一致（https://github.com/ellaYang1227/stock-saving-tracker/issues/41〈已確認〉，Ella 2026-12-22，PR #49 審查 Q1）。
 - 提示卡報讀（PR #49 審查 W1）先標未實測，等 Ella 和筆電在同一個 Wi-Fi 時用 iPhone VoiceOver 測，測完補勾 https://github.com/ellaYang1227/stock-saving-tracker/issues/41 AC4（Ella，2026-12-22）。
+- 多視窗更新時保留未存內容（https://github.com/ellaYang1227/stock-saving-tracker/issues/12）的 AC4 靠「正式站頁面一起載入」達成，和原本「圖表頁延後載入」衝突：現在只在 README〈PWA 更新〉〈圖表〉與 EChart 註解寫明限制，做第一個圖表頁時再補上載入失敗的處理並開 issue（Ella，2026-12-22，PR #51 審查 Q1）。
