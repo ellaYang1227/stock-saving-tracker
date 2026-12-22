@@ -83,6 +83,7 @@
 - 台銀匯率同時存即期買入與即期賣出（US-2.1 AC8）：換匯估算用即期賣出，持股換算台幣用即期買入；US-10.1 AC1 的「即時匯率」改成最近一次抓到的台銀即期買入匯率，並顯示匯率日期（PR #40 審查）。
 - 匯率其餘四件：美股買進換算台幣用即期賣出、賣出用即期買入（US-2.1 AC1）；補登 App 上線前的日期由使用者自己填，不回補歷史匯率（US-2.1 填匯率，US-10.3 填換得美元）；美元現金換算台幣用即期買入（US-10.3 AC3）；US-10.2 AC2「當日匯率」改成最近一次抓到的台銀即期買入匯率，並顯示匯率日期。
 - 開發順序：排程每日檢查驗收（https://github.com/ellaYang1227/stock-saving-tracker/issues/29〈驗收條件〉，12-21）→ 排程後續整理（https://github.com/ellaYang1227/stock-saving-tracker/issues/28〈驗收條件〉）→ US-0.4 → App 更新保留填寫內容（https://github.com/ellaYang1227/stock-saving-tracker/issues/12〈驗收條件〉）→ US-1.4。
+- 排程後續整理（https://github.com/ellaYang1227/stock-saving-tracker/issues/28〈已確認〉）：GitHub 備援比時段晚超過 12 小時就不補跑、只通知 Discord，不寫失敗紀錄；加測試比對三處時段（`slots.ts`、migration 的 Cron、`scheduler-backup.yml`）；排程程式的測試與型別檢查加進必過的「lint 與建置」。
 - US-0.4 補齊內容並發布：https://github.com/ellaYang1227/stock-saving-tracker/issues/41〈已確認〉。待確認原列 7 件，當天全部決定。
 - 修改或新增原型時，以現有的版型、樣式、顏色為優先（從現有顏色衍生的深淺不算新增）；需要新增時，先給 Ella 看新舊畫面，確認後才改（CLAUDE.md〈切版〉、ui-rules.md〈來源〉）。
 - 帶動作按鈕的提示卡（例如「更新」「再試一次」）不顯示 ×：× 只會收起提示，不等於執行動作（ui-rules.md〈回饋與狀態〉）。
@@ -114,3 +115,4 @@
 - 帶動作按鈕的提示卡也顯示 ×，和按鈕在同一行、× 在最右側（取代 2026-12-19「不顯示 ×」「停留到按下按鈕」）。按 × 只收起提示：「登入沒有完成」按 × 或切換頁面就關閉；「有新版本」切換頁面不關閉，按 × 後到下次開 App 才再出現（ui-rules.md〈回饋與狀態〉，對照：https://claude.ai/artifact/WxYcgyzk8C1kfRrWr6fw56）。
 - 欄位保留 `sm` 36px，和按鈕提供的尺寸一致（取代 2026-12-21「欄位只做預設、不做 `sm`」）；欄位字級兩種都是 16px，`sm` 欄位的可點範圍至少 44px；「集中度提醒門檻」這類窄欄位維持預設 46px、只縮寬度（ui-rules.md〈按鈕〉）。
 - 總覽「下一筆股利」卡用三行：第一行「下一筆股利 · 3 天後」，第二行股票代號與名稱，第三行「12/10 除息」，不用省略號截斷（取代 2026-12-21 的兩行版；原型照這個改）。
+- 排程備援的延遲門檻只擋自動排程；在 GitHub 手動執行時不受 12 小時限制，照常補跑。備援晚超過 24 小時時判斷不出來（會算成隔天的時段），列為已知限制，由每日檢查報缺（https://github.com/ellaYang1227/stock-saving-tracker/issues/28〈已確認〉，PR #47 審查）。

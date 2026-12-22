@@ -28,6 +28,12 @@ jobs:
       - run: npm run lint:css
       # 含 TypeScript 型別檢查（tsc -b）
       - run: npm run build
+      # 排程程式（Edge Function）的單元測試與型別檢查
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --allow-read supabase/functions
+      - run: deno check supabase/functions/*/index.ts
 
   db-test:
     name: 資料庫權限測試

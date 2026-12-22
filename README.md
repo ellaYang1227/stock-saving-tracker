@@ -33,7 +33,7 @@ React＋TypeScript＋Vite 的單頁 App，資料存在 Supabase（Postgres＋RLS
 
 - Node.js 24.15 以上的 24 版（`.nvmrc`、`package.json` 的 `engines`；CI 用 Node 24）
 - Docker Desktop：只有要跑本機 Supabase（資料庫、權限測試、排程程式）時需要
-- Deno：只有要跑排程程式的單元測試時需要（Supabase CLI 不附 Deno）
+- Deno：只有要在本機跑排程程式的單元測試時需要（Supabase CLI 不附 Deno）；不想安裝可以用 `npx deno`，第一次會自動下載
 
 ### 安裝與啟動
 
@@ -159,7 +159,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
 | 前端元件與邏輯 | ❌ 還沒有測試框架，等第一個有計算邏輯的功能卡（例如手續費、損益）再決定 |
 | 端對端（實際操作畫面） | ❌ 目前在 PR 審查時用瀏覽器實測 |
-| 排程程式（Edge Function） | ⚠️ 時段日期、每日檢查的通知內容有單元測試（`slots.test.ts`、`daily-check/report.test.ts`）（要另外安裝 Deno，手動執行 `deno test supabase/functions`，CI 不跑）；其他在本機用 `functions serve` 以 curl 實測 |
+| 排程程式（Edge Function） | ⚠️ 時段日期、備援延遲門檻、三處時段一致、每日檢查的通知內容有單元測試（`slots.test.ts`、`slots.consistency.test.ts`、`daily-check/report.test.ts`），CI 的「lint 與建置」會跑，連同 `index.ts` 的型別檢查。本機要跑時執行 `npx deno test --allow-read supabase/functions`；其他在本機用 `functions serve` 以 curl 實測 |
 
 權限測試一個主題一個檔，命名 `<主題>.test.sql`。本機與 CI 的預設權限由 `supabase/migrations/20261214000000_match_hosted_default_privileges.sql` 改成和正式專案一樣（新資料表不自動授權），所以漏寫 `grant` 會在本機與 PR 檢查就失敗，不會等部署後才發現。
 
@@ -195,10 +195,10 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 
 | 工作流程 | 觸發 | 做什麼 | 失敗時 |
 |---|---|---|---|
-| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置 | 不能合併 |
+| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
-| `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord | 不影響合併 |
+| `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |
 | `discord-notify.yml` | PR、issue 的標籤改變 | PR 審核完成、issue 需協助時通知 Discord | 不影響合併 |
 
 - `main` 有分支保護：上面兩項 CI 檢查沒過不能合併，管理員也一樣；不要求審核人數
@@ -227,7 +227,7 @@ Cloudflare Pages 的設定：Project name `stock-saving-tracker`（不能改名�
 | `.github/workflows/scheduler-backup.yml` | 備援補跑與失敗通知 |
 
 - 每個工作每天一筆紀錄，當天已經成功的不會重跑
-- 手動補跑：Actions → scheduler-backup → Run workflow，選工作；勾「測試失敗通知」會故意用錯的密碼，確認 Discord 收得到（不寫入紀錄）
+- 手動補跑：Actions → scheduler-backup → Run workflow，選工作（手動執行不受 12 小時門檻限制，時段後多久都會補跑）；勾「測試失敗通知」會故意用錯的密碼，確認 Discord 收得到（不寫入紀錄）
 
 ### PWA 更新
 
