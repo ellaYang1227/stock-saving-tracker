@@ -3,7 +3,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { z } from 'npm:zod@4'
 import { hasCronSecret, json } from '../_shared/cron-auth.ts'
-import { JOBS, type Job, slotDateOf } from './slots.ts'
+import { JOBS, type Job, MAX_BACKUP_DELAY_MINUTES, minutesSinceSlot, slotDateOf } from './slots.ts'
 
 const SOURCES = ['supabase', 'github'] as const
 
@@ -43,6 +43,13 @@ Deno.serve(async (req) => {
       .match({ job, slot_date: slotDate, status: 'success' })
     if (error) return json(500, { status: 'failed', message: error.message })
     if (count) return json(200, { status: 'skipped', job, slotDate })
+
+    // 延遲太久不補跑也不寫紀錄，回非 200 讓 GitHub 通知 Discord
+    const delay = minutesSinceSlot(job, new Date())
+    if (delay > MAX_BACKUP_DELAY_MINUTES) {
+      const message = `備援比時段晚了 ${Math.floor(delay / 60)} 小時 ${delay % 60} 分，超過 ${MAX_BACKUP_DELAY_MINUTES / 60} 小時不補跑`
+      return json(422, { status: 'too-late', job, slotDate, message })
+    }
   }
 
   const { data: run, error: insertError } = await db

@@ -2,7 +2,8 @@
 export const JOBS = ['tw-close', 'tw-retry', 'us-close', 'us-retry', 'fx'] as const
 export type Job = (typeof JOBS)[number]
 
-// 改時段時，supabase/migrations 的 Cron 與 .github/workflows/scheduler-backup.yml 也要一起改
+// 改時段時，supabase/migrations 的 Cron 與 .github/workflows/scheduler-backup.yml 也要一起改；
+// 三處不一致時 slots.consistency.test.ts 會失敗
 export const SLOT_TIMES: Record<Job, { hour: number; minute: number }> = {
   'us-close': { hour: 7, minute: 0 },
   'us-retry': { hour: 9, minute: 0 },
@@ -36,4 +37,15 @@ export const slotDateOf = (job: Job, now: Date): string => {
   const minutesNow = taipei.getUTCHours() * 60 + taipei.getUTCMinutes()
   if (minutesNow < hour * 60 + minute) taipei.setUTCDate(taipei.getUTCDate() - 1)
   return taipei.toISOString().slice(0, 10)
+}
+
+// GitHub 備援最晚可以補跑到時段後多久；再晚就可能是排程延遲了大半天，不補跑，改由通知讓人處理
+export const MAX_BACKUP_DELAY_MINUTES = 12 * 60
+
+// 現在距離這個工作最近一次時段過了幾分鐘（0 到 1439）
+export const minutesSinceSlot = (job: Job, now: Date): number => {
+  const taipei = new Date(now.getTime() + TAIPEI_OFFSET_MS)
+  const { hour, minute } = SLOT_TIMES[job]
+  const diff = taipei.getUTCHours() * 60 + taipei.getUTCMinutes() - (hour * 60 + minute)
+  return diff < 0 ? diff + 24 * 60 : diff
 }
