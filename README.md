@@ -159,7 +159,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
 | 前端元件與邏輯 | ❌ 還沒有測試框架，等第一個有計算邏輯的功能卡（例如手續費、損益）再決定 |
 | 端對端（實際操作畫面） | ❌ 目前在 PR 審查時用瀏覽器實測 |
-| 排程程式（Edge Function） | ⚠️ 時段日期、每日檢查的通知內容有單元測試（`slots.test.ts`、`daily-check/report.test.ts`）（要另外安裝 Deno，手動執行 `deno test supabase/functions`，CI 不跑）；其他在本機用 `functions serve` 以 curl 實測 |
+| 排程程式（Edge Function） | ⚠️ 時段日期、備援延遲門檻、三處時段一致、每日檢查的通知內容有單元測試（`slots.test.ts`、`slots.consistency.test.ts`、`daily-check/report.test.ts`），CI 的「lint 與建置」會跑，連同 `index.ts` 的型別檢查。本機要跑時執行 `npx deno test --allow-read supabase/functions`；其他在本機用 `functions serve` 以 curl 實測 |
 
 權限測試一個主題一個檔，命名 `<主題>.test.sql`。本機與 CI 的預設權限由 `supabase/migrations/20261214000000_match_hosted_default_privileges.sql` 改成和正式專案一樣（新資料表不自動授權），所以漏寫 `grant` 會在本機與 PR 檢查就失敗，不會等部署後才發現。
 
