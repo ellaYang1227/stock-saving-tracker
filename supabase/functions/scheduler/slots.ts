@@ -39,10 +39,12 @@ export const slotDateOf = (job: Job, now: Date): string => {
   return taipei.toISOString().slice(0, 10)
 }
 
-// GitHub 備援最晚可以補跑到時段後多久；再晚就可能是排程延遲了大半天，不補跑，改由通知讓人處理
+// GitHub 備援最晚可以補跑到時段後多久；再晚就可能是排程延遲了大半天，不補跑，改由通知讓人處理（在 GitHub 手動執行可以補跑）
 export const MAX_BACKUP_DELAY_MINUTES = 12 * 60
 
-// 現在距離這個工作最近一次時段過了幾分鐘（0 到 1439）
+// 現在距離這個工作最近一次時段過了幾分鐘（0 到 1439）。
+// 已知限制：備援晚超過 24 小時時，會被算成隔天時段後的分鐘數，前一天那筆不補也不通知，
+// 改由隔天早上的每日檢查報缺（GitHub 延遲一整天很少見，Ella 2026-12-22 接受）
 export const minutesSinceSlot = (job: Job, now: Date): number => {
   const taipei = new Date(now.getTime() + TAIPEI_OFFSET_MS)
   const { hour, minute } = SLOT_TIMES[job]

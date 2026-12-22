@@ -1,6 +1,6 @@
 # 排程備援：各時段後約 37 分鐘檢查（避開整點、半點，GitHub 在這些時間最容易延遲或跳過排程），當天這個工作在 Supabase 沒有成功時補跑一次
 # 每天都會連到 Supabase，同時避免免費專案閒置被暫停
-# 補跑後仍失敗、備援比時段晚超過 12 小時（不補跑）、或連不到 Supabase 時發 Discord 通知；成功（含補跑成功）不通知
+# 補跑後仍失敗、自動排程比時段晚超過 12 小時（不補跑；手動執行不受限制）、或連不到 Supabase 時發 Discord 通知；成功（含補跑成功）不通知
 # 排程密碼放在 Secret CRON_SECRET；沒設時這個 workflow 什麼都不做
 name: scheduler-backup
 
@@ -50,6 +50,9 @@ jobs:
             '37 9 * * *') JOB=fx ;;
             *) JOB="$INPUT_JOB" ;;
           esac
+          # 手動執行不受 12 小時門檻限制
+          MANUAL=false
+          if [ "${{ github.event_name }}" = workflow_dispatch ]; then MANUAL=true; fi
           echo "job=$JOB" >> "$GITHUB_OUTPUT"
           if [ "$TEST_FAILURE" = true ]; then
             echo "測試失敗通知：改用錯誤的排程密碼"
@@ -62,7 +65,7 @@ jobs:
           # 剛部署或冷啟動時可能回 503、逾時，暫時性錯誤重試 2 次；401、400 不重試
           CODE=$(curl -sS -o body.json -w '%{http_code}' --max-time 60 --retry 2 --retry-delay 15 -X POST "$SUPABASE_URL/functions/v1/scheduler" \
             -H 'Content-Type: application/json' -H "x-cron-secret: $CRON_SECRET" \
-            -d "{\"job\":\"$JOB\",\"source\":\"github\",\"mode\":\"backup\"}") || CODE=000
+            -d "{\"job\":\"$JOB\",\"source\":\"github\",\"mode\":\"backup\",\"manual\":$MANUAL}") || CODE=000
           BODY=$(head -c 300 body.json 2>/dev/null | tr -d '\r\n')
           echo "HTTP $CODE $BODY"
           if [ "$CODE" != 200 ]; then
