@@ -130,4 +130,6 @@
 - 斜線寫法：能唸成「每」用半形（10,000 /月、美元/筆），並列的中文用全形「／」，日期用半形（ui-rules.md〈文字寫法〉）。
 - 美股股息入帳的台幣換算也加 NT$，寫「≈ NT$71,714」。
 - 排程備援的延遲門檻只擋自動排程；在 GitHub 手動執行時不受 12 小時限制，照常補跑。備援晚超過 24 小時時判斷不出來（會算成隔天的時段），列為已知限制，由每日檢查報缺（https://github.com/ellaYang1227/stock-saving-tracker/issues/28〈已確認〉，PR #47 審查）。
-- US-0.4 同時多張提示卡：最下面一張在原型的位置（分頁列上方 16px），往上疊、新的在最上面，卡片之間 8px；上面一張消失時下面的不動，下面一張消失時上面的往下補位。原型設計規範〈提示卡〉已補上（Ella 看過排法圖後確認，2026-12-22）。
+- 同時多張提示卡（https://github.com/ellaYang1227/stock-saving-tracker/issues/41〈已確認〉）：最下面一張在原型的位置（分頁列上方 16px），往上疊、新的在最上面，卡片之間 8px；上面一張消失時下面的不動，下面一張消失時上面的往下補位。原型設計規範〈提示卡〉已補上（Ella 看過排法圖後確認，2026-12-22）。
+- 前後端共用的 Zod schema 放在哪裡延到 US-1.4 開始前決定；目前前端用 `zod` 4、Edge Function 用 `npm:zod@4`，大版本一致（https://github.com/ellaYang1227/stock-saving-tracker/issues/41〈已確認〉，Ella 2026-12-22，PR #49 審查 Q1）。
+- 提示卡報讀（PR #49 審查 W1）先標未實測，等 Ella 和筆電在同一個 Wi-Fi 時用 iPhone VoiceOver 測，測完補勾 https://github.com/ellaYang1227/stock-saving-tracker/issues/41 AC4（Ella，2026-12-22）。
