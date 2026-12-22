@@ -8,6 +8,7 @@ type ConfirmSheetProps = {
   title: string
   description: string
   confirmLabel?: string
+  cancelLabel?: string
   busyLabel?: string
   /** 失敗時的錯誤提示卡 */
   errorTitle: string
@@ -17,11 +18,12 @@ type ConfirmSheetProps = {
   onClose: () => void
 }
 
-/** 刪除前的確認視窗：左取消（灰玻璃）、右紅色確認，焦點預設在取消 */
+/** 刪除等無法復原的動作前的確認視窗：左取消（灰玻璃）、右紅色確認，焦點預設在取消 */
 export function ConfirmSheet({
   title,
   description,
   confirmLabel = '刪除',
+  cancelLabel = '取消',
   busyLabel = '刪除中…',
   errorTitle,
   errorDescription,
@@ -60,7 +62,7 @@ export function ConfirmSheet({
       </p>
       <div className="grid grid-cols-2 gap-2">
         <Button variant="neutral" disabled={isBusy} onClick={onClose}>
-          取消
+          {cancelLabel}
         </Button>
         <Button variant="danger" busy={isBusy} busyLabel={busyLabel} onClick={() => void handleConfirm()}>
           {confirmLabel}

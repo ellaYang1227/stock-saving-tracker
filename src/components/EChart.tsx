@@ -8,7 +8,11 @@ interface EChartProps {
   className?: string
 }
 
-/** 用到的頁面請以 React.lazy 延後載入，ECharts 才不會進首頁的主要檔案 */
+/**
+ * 延後載入（React.lazy）可以讓 ECharts 不進首頁的主要檔案，但別的視窗更新後，留在舊版的視窗會載入失敗。
+ * 第一個圖表頁要先補上載入失敗的處理才能延後載入（README〈PWA 更新〉；
+ * https://github.com/ellaYang1227/stock-saving-tracker/issues/12〈驗收條件〉AC4）
+ */
 export default function EChart({ option, label, className = 'h-64 w-full' }: EChartProps) {
   const container = useRef<HTMLDivElement>(null)
 

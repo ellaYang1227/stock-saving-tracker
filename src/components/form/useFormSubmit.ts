@@ -46,6 +46,8 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
   const submitValues = async (values: TOutput) => {
     try {
       await onSubmit(values)
+      // 存好後以目前的內容為準，不再算「還沒儲存」；頁內表單留在原頁時才不會一直擋著更新
+      form.reset(form.getValues())
       return false
     } catch (error) {
       if (!isFieldSubmitError(error)) throw error

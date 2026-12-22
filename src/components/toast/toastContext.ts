@@ -13,6 +13,8 @@ export type ToastOptions = {
   closeOnRouteChange?: boolean
   /** 使用者按 × 收起時呼叫（換頁或自動消失不算） */
   onDismiss?: () => void
+  /** 出現時把焦點移到按鈕（例如關掉確認視窗後把提示卡放回來，鍵盤使用者才不用從頭找） */
+  focusAction?: boolean
 }
 
 export type Toast = ToastOptions & { id: string; sticky: boolean; closeOnRouteChange: boolean }

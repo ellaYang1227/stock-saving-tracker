@@ -233,9 +233,12 @@ Cloudflare Pages 的設定：Project name `stock-saving-tracker`（不能改名�
 
 service worker 用「提示更新」：有新版時顯示提示，使用者按了才重新整理，填寫中的資料不會被打斷。
 
+- 同時開好幾個視窗時，在其中一個按「更新」，其他視窗有還沒儲存的內容就不重新整理、留著提示；自己按「更新」時有未存內容會先確認（表單用共用的 `Form` 就會自動登記，見 `src/lib/unsavedChanges.ts`）
+- **限制：正式站頁面不要延後載入（`React.lazy`）。** 別的視窗更新後，留在舊版的視窗程式還是舊的，但舊版檔案已經從快取和伺服器移除，延後載入的檔案會載入失敗、畫面空白。目前頁面都一起載入，所以不會發生；第一個要延後載入的功能（例如圖表頁）要先補上載入失敗的處理，並開 issue 決定呈現方式（https://github.com/ellaYang1227/stock-saving-tracker/issues/12〈驗收條件〉AC4，Ella 2026-12-22）
+
 ### 圖表
 
-ECharts 只從 `src/lib/echarts.ts` 引入用到的圖表類型，`src/components/EChart.tsx` 以 `React.lazy` 載入；新的圖表類型在 `echarts.ts` 註冊。
+ECharts 只從 `src/lib/echarts.ts` 引入用到的圖表類型；新的圖表類型在 `echarts.ts` 註冊。原本打算用到圖表的頁面以 `React.lazy` 延後載入，但這和〈PWA 更新〉的限制衝突：做第一個圖表頁時，先補上載入失敗的處理再延後載入。
 
 ## 疑難排解
 
