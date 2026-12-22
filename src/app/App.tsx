@@ -9,6 +9,8 @@ import { SettingsPage } from '@/pages/SettingsPage'
 
 const queryClient = new QueryClient()
 
+// 正式站的頁面一起載入、不延後：別的視窗更新後，留在舊版的視窗換頁時不需要再下載舊版檔案
+// （https://github.com/ellaYang1227/stock-saving-tracker/issues/12〈驗收條件〉AC4）
 // 範例畫面只在本機開發時註冊，建置後的檔案不含它
 const DevComponentsPage = import.meta.env.DEV ? lazy(() => import('@/pages/dev/DevComponentsPage')) : null
 const DevDetailPage = import.meta.env.DEV ? lazy(() => import('@/pages/dev/DevDetailPage')) : null

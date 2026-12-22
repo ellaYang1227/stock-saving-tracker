@@ -1,7 +1,8 @@
-import { useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { FormProvider, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { useFormSubmit } from '@/components/form/useFormSubmit'
 import { Button } from '@/components/ui/Button'
+import { setUnsavedChanges } from '@/lib/unsavedChanges'
 
 type FormProps<TInput extends FieldValues, TOutput extends FieldValues> = {
   form: UseFormReturn<TInput, unknown, TOutput>
@@ -24,7 +25,13 @@ export function Form<TInput extends FieldValues, TOutput extends FieldValues>({
   const formRef = useRef<HTMLFormElement>(null)
   const submitRef = useRef<HTMLButtonElement>(null)
   const handleSubmit = useFormSubmit({ form, onSubmit, submitLabel, formRef, submitRef })
-  const { isSubmitting } = form.formState
+  const { isSubmitting, isDirty } = form.formState
+  // 讓「有新版本」知道這個視窗有還沒儲存的內容，別的視窗更新時才不會被重新整理
+  const unsavedKey = useId()
+  useEffect(() => {
+    setUnsavedChanges(unsavedKey, isDirty)
+    return () => setUnsavedChanges(unsavedKey, false)
+  }, [unsavedKey, isDirty])
 
   return (
     <FormProvider {...form}>

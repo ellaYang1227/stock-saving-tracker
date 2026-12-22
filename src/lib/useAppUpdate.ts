@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
+import { hasUnsavedChanges } from '@/lib/unsavedChanges'
 
 /** 回到前景時檢查新版，並提供更新到新版的方法 */
 export function useAppUpdate() {
@@ -22,6 +23,11 @@ export function useAppUpdate() {
           setUpdateVersion((version) => version + 1)
         })
       })
+    },
+    // 別的視窗按了「更新」、新版開始控制這個視窗時：有還沒儲存的內容就不重新整理，
+    // 留著「有新版本」等使用者存好再按（舊版程式已經全部載入，換頁不需要再下載檔案）
+    onNeedReload: () => {
+      if (!hasUnsavedChanges()) window.location.reload()
     },
     onRegisterError: (error) => console.error('service worker 註冊失敗', error),
   })
