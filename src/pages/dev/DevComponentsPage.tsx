@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
+import type { Path } from 'react-hook-form'
 import { z } from 'zod'
 import { Form } from '@/components/form/Form'
 import { fieldControlClass } from '@/components/form/fieldStyles'
@@ -13,7 +14,7 @@ import { QueryState } from '@/components/state/QueryState'
 import { useToast } from '@/components/toast/useToast'
 import { Button, TextButton } from '@/components/ui/Button'
 import { ChevronRightIcon } from '@/components/ui/Icons'
-import { throwFormError } from '@/lib/dbErrors'
+import { throwFormError, type ConstraintMap } from '@/lib/dbErrors'
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
 
@@ -102,6 +103,10 @@ const demoSchema = z.object({
 
 type SubmitResult = 'ok' | 'network' | 'field' | 'unmapped'
 
+const demoConstraints: ConstraintMap<Path<z.input<typeof demoSchema>>> = {
+  demo_accounts_name_key: { name: 'name', message: '已經有同名的帳戶' },
+}
+
 function FormDemo() {
   const { show } = useToast()
   const [result, setResult] = useState<SubmitResult>('ok')
@@ -113,7 +118,7 @@ function FormDemo() {
     if (result === 'field') {
       throwFormError(
         { code: '23505', message: 'duplicate key value violates unique constraint "demo_accounts_name_key"' },
-        { demo_accounts_name_key: { name: 'name', message: '已經有同名的帳戶' } },
+        demoConstraints,
       )
     }
     if (result === 'unmapped') {

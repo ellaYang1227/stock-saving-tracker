@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import { BottomSheet } from '@/components/sheet/BottomSheet'
 import { useToast } from '@/components/toast/useToast'
 import { Button } from '@/components/ui/Button'
+import { logError } from '@/lib/logError'
 
 type ConfirmSheetProps = {
   title: string
@@ -37,7 +38,8 @@ export function ConfirmSheet({
     try {
       await onConfirm()
       onClose()
-    } catch {
+    } catch (error) {
+      logError('確認動作失敗', error)
       onClose()
       show({ kind: 'err', title: errorTitle, description: errorDescription })
     }

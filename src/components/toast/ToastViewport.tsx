@@ -6,16 +6,31 @@ import { useToast } from '@/components/toast/useToast'
 
 const AUTO_DISMISS_MS = 3000
 
-/** 分頁列上方 16px 的提示卡，同時多張時往上疊、新的在上面、間距 8px */
+const announcement = (toast: Toast | undefined) =>
+  toast ? [toast.title, toast.description].filter(Boolean).join('。') : ''
+
+/**
+ * 分頁列上方 16px 的提示卡，同時多張時往上疊、新的在上面、間距 8px。
+ * 報讀用的 live region 一直留在畫面上、只換內容，報讀軟體才會唸出新出現的提示卡
+ */
 export function ToastViewport() {
   const toasts = useContext(ToastListContext)
-  if (toasts.length === 0) return null
   return (
-    <div className="flex flex-col gap-2 px-3 pb-4">
-      {toasts.map((toast) => (
-        <ToastCard key={toast.id} toast={toast} />
-      ))}
-    </div>
+    <>
+      <div role="status" className="sr-only">
+        {announcement(toasts.find((toast) => toast.kind !== 'err'))}
+      </div>
+      <div role="alert" className="sr-only">
+        {announcement(toasts.find((toast) => toast.kind === 'err'))}
+      </div>
+      {toasts.length > 0 && (
+        <div className="flex flex-col gap-2 px-3 pb-4">
+          {toasts.map((toast) => (
+            <ToastCard key={toast.id} toast={toast} />
+          ))}
+        </div>
+      )}
+    </>
   )
 }
 
@@ -37,7 +52,6 @@ function ToastCard({ toast }: { toast: Toast }) {
 
   return (
     <div
-      role={isError ? 'alert' : 'status'}
       className={`flex items-center gap-2 rounded-xl border bg-bg bg-linear-to-b from-surface-card to-surface-card pl-3 text-[13px] leading-normal shadow-[0_8px_24px_rgb(0_0_0/20%)] ${color} ${isCompact ? 'py-1' : 'py-3'} pr-3`}
     >
       <Icon className="size-[18px] shrink-0" />

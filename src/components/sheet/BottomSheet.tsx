@@ -16,6 +16,7 @@ type BottomSheetProps = {
 export function BottomSheet({ role = 'dialog', labelledBy, describedBy, onClose, children }: BottomSheetProps) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const onCloseRef = useRef(onClose)
+  const isUnmountingRef = useRef(false)
   useEffect(() => {
     onCloseRef.current = onClose
   })
@@ -24,8 +25,10 @@ export function BottomSheet({ role = 'dialog', labelledBy, describedBy, onClose,
     const dialog = dialogRef.current
     if (!dialog) return
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
+    isUnmountingRef.current = false
     dialog.showModal()
     return () => {
+      isUnmountingRef.current = true
       if (dialog.open) dialog.close()
       opener?.focus()
     }
@@ -42,6 +45,13 @@ export function BottomSheet({ role = 'dialog', labelledBy, describedBy, onClose,
         // Esc：交給呼叫端決定要不要關
         event.preventDefault()
         onCloseRef.current?.()
+      }}
+      onClose={() => {
+        // 瀏覽器自己關掉時（連按 Esc，第二次不再觸發 cancel）：能關就照關閉處理，處理中就重新打開。
+        // close 事件是非同步送出的，送到時已經重新打開（StrictMode 重掛）就不處理
+        if (isUnmountingRef.current || dialogRef.current?.open) return
+        if (onCloseRef.current) onCloseRef.current()
+        else dialogRef.current?.showModal()
       }}
       onClick={(event) => {
         // 點到 dialog 本身代表點在背景上（內容都包在裡面的 div）

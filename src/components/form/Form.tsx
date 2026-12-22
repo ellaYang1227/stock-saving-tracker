@@ -1,7 +1,6 @@
-import { useRef, type FormEvent, type ReactNode } from 'react'
-import { FormProvider, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form'
-import { FieldSubmitError } from '@/components/form/submitError'
-import { useToast } from '@/components/toast/useToast'
+import { useRef, type ReactNode } from 'react'
+import { FormProvider, type FieldValues, type UseFormReturn } from 'react-hook-form'
+import { useFormSubmit } from '@/components/form/useFormSubmit'
 import { Button } from '@/components/ui/Button'
 
 type FormProps<TInput extends FieldValues, TOutput extends FieldValues> = {
@@ -22,60 +21,10 @@ export function Form<TInput extends FieldValues, TOutput extends FieldValues>({
   children,
   className = '',
 }: FormProps<TInput, TOutput>) {
-  const { show } = useToast()
   const formRef = useRef<HTMLFormElement>(null)
   const submitRef = useRef<HTMLButtonElement>(null)
-  // 不靠 render 當下的 isSubmitting：很快按兩次時兩次都可能讀到 false
-  const isBusyRef = useRef(false)
+  const handleSubmit = useFormSubmit({ form, onSubmit, submitLabel, formRef, submitRef })
   const { isSubmitting } = form.formState
-
-  // 等欄位解除停用後才能聚焦
-  const focusFirstError = (triesLeft = 20) => {
-    window.setTimeout(() => {
-      const fieldset = formRef.current?.querySelector('fieldset')
-      if (fieldset?.disabled && triesLeft > 0) {
-        focusFirstError(triesLeft - 1)
-        return
-      }
-      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-    }, 0)
-  }
-
-  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    if (isBusyRef.current) return
-    isBusyRef.current = true
-    // 欄位停用前先把焦點移到送出按鈕，否則焦點會掉到 body
-    submitRef.current?.focus()
-    let hasFieldError = false
-    try {
-      await form.handleSubmit(
-        async (values) => {
-          try {
-            await onSubmit(values)
-          } catch (error) {
-            if (!(error instanceof FieldSubmitError)) throw error
-            hasFieldError = true
-            for (const { name, message } of error.fieldErrors) {
-              form.setError(name as Path<TInput>, { type: 'server', message })
-            }
-          }
-        },
-        () => {
-          hasFieldError = true
-        },
-      )(event)
-    } catch {
-      show({
-        kind: 'err',
-        title: '無法儲存',
-        description: `網路不穩或伺服器暫時沒有回應。你填的內容都還在，請再按一次${submitLabel}。`,
-      })
-    } finally {
-      isBusyRef.current = false
-    }
-    if (hasFieldError) focusFirstError()
-  }
 
   return (
     <FormProvider {...form}>

@@ -13,8 +13,8 @@ export function AccountSection() {
     onError: () =>
       show(
         user
-          ? { kind: 'err', title: '登出失敗', description: '請再試一次' }
-          : { kind: 'err', title: '無法開啟登入', description: '請確認網路後再試一次' },
+          ? { id: 'account-auth-error', kind: 'err', title: '登出失敗', description: '請再試一次' }
+          : { id: 'account-auth-error', kind: 'err', title: '無法開啟登入', description: '請確認網路後再試一次' },
       ),
   })
 

@@ -38,8 +38,9 @@ export function QueryState<T>({ query, skeleton, isEmpty, empty, children }: Que
       />
     )
   }
-  // Pick 之後 TypeScript 無法從 isPending、isError 推得 data 已經有值
-  const data = query.data as T
+  // Pick 之後 TypeScript 無法從 isPending、isError 推得 data 已經有值；TanStack Query 的 data 不會是 undefined
+  const { data } = query
+  if (data === undefined) return null
   if (isEmpty(data)) return <StateBox kind="empty" {...empty} />
   return children(data)
 }
