@@ -1,4 +1,4 @@
-import { useContext, useEffect } from 'react'
+import { useContext, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/Button'
 import { AlertCircleIcon, CheckCircleIcon, CloseIcon, InfoCircleIcon } from '@/components/ui/Icons'
 import { ToastAnnouncementContext, ToastListContext, type Toast } from '@/components/toast/toastContext'
@@ -34,7 +34,11 @@ export function ToastViewport() {
 
 function ToastCard({ toast }: { toast: Toast }) {
   const { dismiss } = useToast()
-  const { id, kind, title, description, action, sticky, onDismiss } = toast
+  const { id, kind, title, description, action, sticky, onDismiss, focusAction } = toast
+  const actionRef = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (focusAction) actionRef.current?.focus()
+  }, [focusAction])
   const isError = kind === 'err'
 
   useEffect(() => {
@@ -59,6 +63,7 @@ function ToastCard({ toast }: { toast: Toast }) {
       </div>
       {action && (
         <Button
+          ref={actionRef}
           size="sm"
           variant={isError ? 'danger' : 'acc'}
           className="z-10 shrink-0"

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { ConfirmSheet } from '@/components/sheet/ConfirmSheet'
 import { useToast } from '@/components/toast/useToast'
+import { UpdateConfirmSheet } from '@/components/UpdateConfirmSheet'
 import { useAppUpdate } from '@/lib/useAppUpdate'
 import { hasUnsavedChanges } from '@/lib/unsavedChanges'
 
@@ -14,8 +14,8 @@ export function UpdatePrompt() {
   const [dismissedVersion, setDismissedVersion] = useState<number | null>(null)
   // 有還沒儲存的內容時，按「更新」先問；選「先不要」要把提示卡放回來
   const [isConfirming, setIsConfirming] = useState(false)
-  const [reshowCount, setReshowCount] = useState(0)
-  const isUpdatingRef = useRef(false)
+  // version：放回提示卡時是哪一版，只有這一版的提示卡要搶焦點，之後的新版不會
+  const [reshow, setReshow] = useState({ count: 0, version: -1 })
   const isVisible = hasUpdate && dismissedVersion !== updateVersion
   // applyUpdate 每次 render 都是新的函式，用 ref 才不會每次 render 都重新顯示
   const applyUpdateRef = useRef(applyUpdate)
@@ -41,27 +41,18 @@ export function UpdatePrompt() {
       },
       closeOnRouteChange: false,
       onDismiss: () => setDismissedVersion(updateVersion),
+      focusAction: reshow.version === updateVersion,
     })
-  }, [isVisible, updateVersion, reshowCount, show, dismiss])
+  }, [isVisible, updateVersion, reshow, show, dismiss])
 
   if (!isConfirming) return null
   return (
-    <ConfirmSheet
-      title="要更新嗎？"
-      description="有還沒儲存的內容，更新後會清除。"
-      confirmLabel="更新"
-      cancelLabel="先不要"
-      busyLabel="更新中…"
-      errorTitle="無法更新"
-      onConfirm={async () => {
-        isUpdatingRef.current = true
-        applyUpdateRef.current()
-        await Promise.resolve()
-      }}
-      onClose={() => {
+    <UpdateConfirmSheet
+      onUpdate={() => applyUpdateRef.current()}
+      onClose={(didUpdate) => {
         setIsConfirming(false)
         // 選「更新」時頁面會重新整理，不用放回提示卡
-        if (!isUpdatingRef.current) setReshowCount((count) => count + 1)
+        if (!didUpdate) setReshow(({ count }) => ({ count: count + 1, version: updateVersion }))
       }}
     />
   )
