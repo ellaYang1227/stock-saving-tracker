@@ -40,9 +40,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       text: [options.title, options.description].filter(Boolean).join('。'),
       closeOnRouteChange: toast.closeOnRouteChange,
     }
-    setAnnouncements((current) =>
-      options.kind === 'err' ? { ...current, alert: announcement } : { ...current, status: announcement },
-    )
+    setAnnouncements((current) => {
+      const region = options.kind === 'err' ? 'alert' : 'status'
+      // iPhone 旁白遇到和上一則一模一樣的文字不會再唸，加一個不換行空白讓文字不同（唸起來一樣）
+      const text = current[region]?.text === announcement.text ? `${announcement.text}\u00A0` : announcement.text
+      return { ...current, [region]: { ...announcement, text } }
+    })
     return id
   }, [])
 
