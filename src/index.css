@@ -10,9 +10,35 @@
   --color-line: var(--line);
   --color-accent: var(--accent);
   --color-primary: var(--primary);
+  --color-acc: var(--acc);
+  --color-up: var(--up);
+  --color-surface: var(--surface);
+  --color-surface-card: var(--surface-card);
+  --color-surface-line: var(--surface-line);
+  --color-acc-solid: var(--acc-solid);
+  --color-danger-solid: var(--danger-solid);
+  --color-primary-tint: var(--primary-tint);
+  --color-primary-line: var(--primary-line);
+  --color-up-tint: var(--up-tint);
+  --color-neutral-tint: var(--neutral-tint);
+  --color-neutral-line: var(--neutral-line);
+  --color-neutral-text: var(--neutral-text);
+  --color-scrim: var(--scrim);
+  --color-skeleton-hi: var(--skeleton-hi);
+  --animate-skeleton: skeleton 1.2s ease-in-out infinite;
+
+  @keyframes skeleton {
+    0% {
+      background-position: 100% 0;
+    }
+
+    100% {
+      background-position: -100% 0;
+    }
+  }
 }
 
-/* 顏色取自原型，延伸色的算法見 docs/design/ui-rules.md〈延伸色〉；手動切換深淺色由 US-9.3 處理，這裡先跟隨系統 */
+/* 顏色取自原型設計規範〈顏色〉，延伸色的算法見 docs/design/ui-rules.md〈延伸色〉；手動切換深淺色由 US-9.3 處理，這裡先跟隨系統 */
 :root {
   color-scheme: light dark;
 
@@ -22,8 +48,38 @@
   --line: rgb(47 107 255 / 12%);
   --accent: #285bd9;
 
-  /* 主要按鈕底色，配白字；深淺色共用 */
+  /* 藍綠：提示卡、輸入框聚焦（不是藍色的 --accent） */
+  --acc: #0b7fa3;
+
+  /* 紅：錯誤、刪除、上漲 */
+  --up: #c62828;
+
+  /* 卡片底、底部視窗底 */
+  --surface-card: rgb(255 255 255 / 80%);
+  --surface: #fff;
+  --surface-line: transparent;
+
+  /* 次要按鈕（淡藍底加框）、狀態圖示底 */
+  --primary-tint: rgb(47 107 255 / 12%);
+  --primary-line: rgb(47 107 255 / 35%);
+  --up-tint: rgb(198 40 40 / 12%);
+
+  /* 確認視窗的取消類按鈕（灰玻璃） */
+  --neutral-tint: rgb(85 96 122 / 10%);
+  --neutral-line: rgb(85 96 122 / 30%);
+  --neutral-text: #485268;
+
+  /* 骨架卡片的亮帶 */
+  --skeleton-hi: rgb(85 96 122 / 6%);
+
+  /* 實心按鈕底色配白字，深淺色共用；深色模式另加細框 */
   --primary: #1a3b8c;
+  --acc-solid: #0b7fa3;
+  --danger-solid: #c62828;
+  --primary-ring: transparent;
+  --acc-ring: transparent;
+  --danger-ring: transparent;
+  --scrim: rgb(0 0 0 / 35%);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -33,10 +89,36 @@
     --mute: #8e9ab3;
     --line: rgb(148 180 255 / 16%);
     --accent: #7dd3fc;
+    --acc: #67e8f9;
+    --up: #ff6b6b;
+    --surface-card: rgb(255 255 255 / 5%);
+    --surface: #13161e;
+    --surface-line: rgb(148 180 255 / 16%);
+    --primary-tint: rgb(91 140 255 / 16%);
+    --primary-line: rgb(125 211 252 / 35%);
+    --up-tint: rgb(255 107 107 / 16%);
+    --neutral-tint: rgb(142 154 179 / 14%);
+    --neutral-line: rgb(142 154 179 / 35%);
+    --neutral-text: #c5cad3;
+    --primary-ring: rgb(125 211 252 / 25%);
+    --acc-ring: rgb(103 232 249 / 25%);
+    --danger-ring: rgb(255 107 107 / 25%);
   }
 }
 
 body {
   background: var(--bg);
   color: var(--ink);
+}
+
+/* 按鈕文字以字本身的高度置中，不受字型上下留白影響；不支援的瀏覽器退回一般置中 */
+.text-trim {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+
+/* 停用的欄位不疊上瀏覽器預設的灰色與透明度，淡化統一由外層處理 */
+fieldset:disabled :is(input, select, textarea) {
+  opacity: 1;
+  -webkit-text-fill-color: currentcolor;
 }

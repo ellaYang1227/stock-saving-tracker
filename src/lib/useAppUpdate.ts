@@ -1,9 +1,11 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
 /** 回到前景時檢查新版，並提供更新到新版的方法 */
 export function useAppUpdate() {
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(undefined)
+  // 每偵測到一版新的就加一，讓收起的「有新版本」在下一版出現時再顯示
+  const [updateVersion, setUpdateVersion] = useState(0)
   const {
     needRefresh: [hasUpdate, setHasUpdate],
     updateServiceWorker,
@@ -15,7 +17,9 @@ export function useAppUpdate() {
         const worker = registration.installing
         worker?.addEventListener('statechange', () => {
           // 沒有 controller 代表第一次安裝，不是更新
-          if (worker.state === 'installed' && navigator.serviceWorker.controller) setHasUpdate(true)
+          if (worker.state !== 'installed' || !navigator.serviceWorker.controller) return
+          setHasUpdate(true)
+          setUpdateVersion((version) => version + 1)
         })
       })
     },
@@ -45,5 +49,5 @@ export function useAppUpdate() {
     void updateServiceWorker()
   }
 
-  return { hasUpdate, applyUpdate }
+  return { hasUpdate, updateVersion, applyUpdate }
 }
