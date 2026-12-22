@@ -1,0 +1,26 @@
+import { createContext } from 'react'
+
+export type ToastKind = 'ok' | 'info' | 'err'
+
+export type ToastOptions = {
+  /** 同一個 id 再呼叫一次會換掉舊的那張，移到最上面 */
+  id?: string
+  kind: ToastKind
+  title: string
+  description?: string
+  action?: { label: string; onClick: () => void }
+  /** 任何路由變化時關閉；預設錯誤與帶按鈕的關閉 */
+  closeOnRouteChange?: boolean
+  /** 使用者按 × 收起時呼叫（換頁或自動消失不算） */
+  onDismiss?: () => void
+}
+
+export type Toast = ToastOptions & { id: string; sticky: boolean; closeOnRouteChange: boolean }
+
+export type ToastActions = {
+  show: (options: ToastOptions) => string
+  dismiss: (id: string) => void
+}
+
+export const ToastActionsContext = createContext<ToastActions | null>(null)
+export const ToastListContext = createContext<Toast[]>([])
