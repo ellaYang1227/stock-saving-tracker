@@ -33,7 +33,7 @@ React＋TypeScript＋Vite 的單頁 App，資料存在 Supabase（Postgres＋RLS
 
 - Node.js 24.15 以上的 24 版（`.nvmrc`、`package.json` 的 `engines`；CI 用 Node 24）
 - Docker Desktop：只有要跑本機 Supabase（資料庫、權限測試、排程程式）時需要
-- Deno：只有要跑排程程式的單元測試時需要（Supabase CLI 不附 Deno）
+- Deno：只有要在本機跑排程程式的單元測試時需要（Supabase CLI 不附 Deno）；不想安裝可以用 `npx deno`，第一次會自動下載
 
 ### 安裝與啟動
 
@@ -195,7 +195,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 
 | 工作流程 | 觸發 | 做什麼 | 失敗時 |
 |---|---|---|---|
-| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置 | 不能合併 |
+| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；比時段晚超過 12 小時不補跑，直接通知 | 不影響合併 |

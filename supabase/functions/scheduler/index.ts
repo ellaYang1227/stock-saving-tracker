@@ -34,7 +34,9 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false },
   })
-  const slotDate = slotDateOf(job, new Date())
+  // 時段日期和延遲用同一個時間算，跨過時段那一分鐘才不會一個算前一天、一個算當天
+  const now = new Date()
+  const slotDate = slotDateOf(job, now)
 
   if (mode === 'backup') {
     const { count, error } = await db
@@ -45,7 +47,7 @@ Deno.serve(async (req) => {
     if (count) return json(200, { status: 'skipped', job, slotDate })
 
     // 延遲太久不補跑也不寫紀錄，回非 200 讓 GitHub 通知 Discord
-    const delay = minutesSinceSlot(job, new Date())
+    const delay = minutesSinceSlot(job, now)
     if (delay > MAX_BACKUP_DELAY_MINUTES) {
       const message = `備援比時段晚了 ${Math.floor(delay / 60)} 小時 ${delay % 60} 分，超過 ${MAX_BACKUP_DELAY_MINUTES / 60} 小時不補跑`
       return json(422, { status: 'too-late', job, slotDate, message })
