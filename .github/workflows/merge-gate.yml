@@ -245,6 +245,8 @@ jobs:
               elif r.returncode != 0:
                   print("::warning::開不了自動合併：" + (r.stderr.strip() or r.stdout.strip()))
                   if not has_label:
+                      if gh(["api", f"repos/{REPO}/labels/{LABEL['name']}"], check=False).returncode != 0:
+                          api(f"repos/{REPO}/labels", LABEL, "POST")
                       api(f"repos/{REPO}/issues/{NUM}/labels", {"labels": [LABEL["name"]]}, "POST")
                       comment("\n".join(["## 🙋 需要人工處理", "", "**待合併**",
                                          "- 要做什麼：開不了 GitHub 的自動合併；看過後自己合併",
