@@ -1,0 +1,262 @@
+# github-workflow：合併閘門（github-issue-loop〈GitHub 把關合併〉）
+# 放在專案的 .github/workflows/merge-gate.yml，搭配 required-checks.yml（兩個必要檢查加進分支保護）與
+# repo 設定的「Allow auto-merge」。agent 不按合併：這裡決定要不要開 GitHub 的自動合併，合併由 GitHub 在必要檢查全過時執行
+#   - PR 貼上「審核完成」、拿掉「待確認追蹤」時：最新審查是目前的 head、結論 ✅、沒有「待確認追蹤」才判斷
+#     不符合任何排除條件 → 開自動合併（gh pr merge --auto --merge）
+#     符合任一條 → 貼「待合併」、不開自動合併、留言寫原因，等使用者合併
+#   - PR 有新 commit：先關掉自動合併（新的 head 還沒審），重新審查貼上「審核完成」後再判斷
+#   - PR 合併或關閉：拿掉「待合併」
+#   - 「自動合併」設定是關閉時也要放這個檔：一律貼「待合併」，等人合併的 PR 才會進看板「待人工處理」
+# 用 pull_request_target：跑的是目標分支上已合併的這份檔案，PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
+# 注意：用 GITHUB_TOKEN 開的自動合併，合併後不會觸發其他 workflow（GitHub 的限制：GITHUB_TOKEN 造成的事件不再觸發 workflow），
+#   Discord「已自動合併」、合併到目標分支後的 CI 都不會跑。要它們照常跑，建 fine-grained token（這個 repo 的 Contents、
+#   Pull requests 讀寫）存成 repo Secret MERGE_TOKEN；沒設時用 GITHUB_TOKEN
+name: merge-gate
+
+on:
+  pull_request_target:
+    types: [labeled, unlabeled, synchronize, reopened, closed]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: merge-gate-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  # ===== 專案設定（排除條件；符合任一條就不自動合併）=====
+  # 自動合併：GitHub 把關（照排除條件判斷）或 關閉（一律貼「待合併」）；和 .claude/github-issue-loop.md 的「自動合併」相同
+  # 試跑期間關閉，Ella 看過 3～5 個 PR 再改「GitHub 把關」（https://github.com/ellaYang1227/stock-saving-tracker/issues/53〈已確認〉）
+  AUTO_MERGE: 關閉
+  # 路徑：一行一個 glob（** 跨資料夾、* 不跨；結尾 / 代表整個資料夾）
+  # A 資料庫（合併只部署前端，資料庫要另外 db push --remote）、B 設定與規則、C 設計變數
+  EXCLUDE_PATHS: |
+    supabase/migrations/**
+    supabase/functions/**
+    .github/
+    .claude/
+    CLAUDE.md
+    package.json
+    package-lock.json
+    vite.config.ts
+    src/index.css
+  # 標籤：PR 或它處理的 issue 有其中一個（一行一個）
+  EXCLUDE_LABELS: |
+    需設計確認
+  # 曾需協助：issue 或 PR 曾經貼過「需協助」（true／false）
+  EXCLUDE_IF_HELP: "true"
+  # 行數上限：新增＋刪除行數（扣掉 LINES_IGNORE）超過就排除；0 代表不檢查
+  MAX_LINES: "400"
+  LINES_IGNORE: |
+    **/*.test.*
+    e2e/
+    docs/
+  # Epic 第一張：issue 的父 issue（Epic）底下還沒有已合併的 PR（true／false；沒有父 issue 時不檢查）
+  EXCLUDE_EPIC_FIRST: "true"
+  # ===== 設定到此 =====
+
+jobs:
+  gate:
+    if: >-
+      github.event.action == 'synchronize' || github.event.action == 'reopened' || github.event.action == 'closed' ||
+      (github.event.action == 'labeled' && github.event.label.name == '審核完成') ||
+      (github.event.action == 'unlabeled' && github.event.label.name == '待確認追蹤')
+    runs-on: ubuntu-latest
+    steps:
+      - name: 判斷要不要自動合併
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ secrets.MERGE_TOKEN }}
+          REPO: ${{ github.repository }}
+          NUM: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          REPO, NUM, ACTION = os.environ["REPO"], os.environ["NUM"], os.environ["ACTION"]
+          LABEL = {"name": "待合併", "color": "F5B7B1", "description": "審查通過，但符合合併閘門的排除條件，等使用者合併"}
+
+          def gh(args, body=None, token=None, check=True):
+              env = dict(os.environ)
+              if token:
+                  env["GH_TOKEN"] = token
+              r = subprocess.run(["gh"] + args, input=None if body is None else json.dumps(body), text=True,
+                                 capture_output=True, env=env)
+              if check and r.returncode != 0:
+                  raise RuntimeError(r.stderr.strip() or r.stdout.strip())
+              return r
+
+          def api(path, body=None, method=None, paginate=False):
+              args = ["api", path] + (["-X", method] if method else []) + (["--paginate", "--slurp"] if paginate else [])
+              out = gh(args + (["--input", "-"] if body is not None else []), body).stdout
+              data = json.loads(out) if out.strip() else None
+              return [x for page in data for x in page] if paginate else data
+
+          def to_re(glob):
+              glob = glob.strip()
+              if glob.endswith("/"):
+                  glob += "**"
+              out, i = "", 0
+              while i < len(glob):
+                  if glob.startswith("**/", i): out += "(?:.*/)?"; i += 3
+                  elif glob.startswith("**", i): out += ".*"; i += 2
+                  elif glob[i] == "*": out += "[^/]*"; i += 1
+                  elif glob[i] == "?": out += "[^/]"; i += 1
+                  else: out += re.escape(glob[i]); i += 1
+              return re.compile(out + "$")
+
+          def lines(name):
+              return [x.strip() for x in os.environ.get(name, "").splitlines() if x.strip()]
+
+          def related(body):
+              m = re.search(r"^##\s*相關 issue\s*$(.*?)(?=^##\s|\Z)", body or "", flags=re.M | re.S)
+              nums = []
+              for line in (m.group(1).splitlines() if m else []):
+                  if re.search(r"\b(Closes|Related to)\b", line, flags=re.I):
+                      for n in re.findall(r"(?:(?<![\w/])#|https://github\.com/" + re.escape(REPO) + r"/issues/)(\d+)", line):
+                          if int(n) not in nums:
+                              nums.append(int(n))
+              return nums
+
+          def comment(text):
+              api(f"repos/{REPO}/issues/{NUM}/comments", {"body": text}, "POST")
+
+          pr = api(f"repos/{REPO}/pulls/{NUM}")
+          labels = {l["name"] for l in pr.get("labels", [])}
+          has_label = LABEL["name"] in labels
+
+          if ACTION == "closed":
+              if has_label:
+                  gh(["api", f"repos/{REPO}/issues/{NUM}/labels/{LABEL['name']}", "-X", "DELETE"], check=False)
+                  print("PR 已關閉，拿掉「待合併」")
+              raise SystemExit(0)
+
+          # 只在審查通過的 PR 上判斷（「審查通過」必要檢查的同一套條件）
+          comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", paginate=True)
+          reviews = [c for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")]
+          ok = False
+          if reviews and "審核完成" in labels and "待確認追蹤" not in labels:
+              body = reviews[-1]["body"].replace("\r", "")
+              head = re.search(r"<!-- git-mr-review: base=\S+ head=([0-9a-f]+) -->", body)
+              concl = re.search(r"^## 審核結論\s*\n+(.+)$", body, flags=re.M)
+              ok = bool(head and head.group(1) == pr["head"]["sha"] and concl and concl.group(1).replace("**", "").strip().startswith("✅"))
+          auto_on = pr.get("auto_merge") is not None
+          token = os.environ.get("MERGE_TOKEN") or os.environ["GH_TOKEN"]
+          if ACTION == "synchronize" and auto_on:
+              gh(["pr", "merge", NUM, "--repo", REPO, "--disable-auto"], token=token, check=False)
+              auto_on = False
+              print("有新 commit，先關掉自動合併，等重新審查")
+          if not ok:
+              print("還不是審查通過的 PR（✅、目前的 head、沒有待確認追蹤），不判斷")
+              raise SystemExit(0)
+
+          # 排除條件
+          reasons = []
+          if os.environ.get("AUTO_MERGE", "").strip() == "關閉":
+              reasons.append("設定的「自動合併」是關閉")
+          files = api(f"repos/{REPO}/pulls/{NUM}/files?per_page=100", paginate=True)
+          pats = [(g, to_re(g)) for g in lines("EXCLUDE_PATHS")]
+          hit = sorted({g for f in files for g, p in pats if p.match(f["filename"]) or (f.get("previous_filename") and p.match(f["previous_filename"]))})
+          if "已確認受保護路徑" in labels:
+              reasons.append("改到受保護路徑（已由使用者確認，由使用者合併）")
+          else:
+              st = gh(["api", f"repos/{REPO}/commits/{pr['head']['sha']}/status"], check=False)
+              # 只有明確查到 success 才算沒改到；查不到、沒有這個結果（執行失敗、被略過或取消）、失敗都由使用者合併
+              statuses = json.loads(st.stdout or "{}").get("statuses", []) if st.returncode == 0 else []
+              if not any(x.get("context") == "受保護路徑" and x.get("state") == "success" for x in statuses):
+                  reasons.append("「受保護路徑」沒有通過（改到受保護路徑，或查不到結果），要使用者看過後合併")
+          if hit:
+              reasons.append("改到排除的路徑：" + "、".join(f"`{g}`" for g in hit))
+          issues = related(pr.get("body"))
+          issue_labels = set()
+          for n in issues:
+              issue_labels |= {l["name"] for l in api(f"repos/{REPO}/issues/{n}").get("labels", [])}
+          bad = [x for x in lines("EXCLUDE_LABELS") if x in labels or x in issue_labels]
+          if bad:
+              reasons.append("有排除的標籤：" + "、".join(bad))
+          if os.environ.get("EXCLUDE_IF_HELP") == "true":
+              for n in [int(NUM)] + issues:
+                  evs = api(f"repos/{REPO}/issues/{n}/events?per_page=100", paginate=True)
+                  if any(e.get("event") == "labeled" and (e.get("label") or {}).get("name") == "需協助" for e in evs):
+                      reasons.append(f"#{n} 曾經需協助")
+          limit = int(os.environ.get("MAX_LINES") or 0)
+          if limit:
+              ign = [to_re(g) for g in lines("LINES_IGNORE")]
+              total = sum(f["additions"] + f["deletions"] for f in files if not any(p.match(f["filename"]) for p in ign))
+              if total > limit:
+                  reasons.append(f"改動 {total} 行，超過上限 {limit} 行")
+          if os.environ.get("EXCLUDE_EPIC_FIRST") == "true":
+              owner, name = REPO.split("/")
+              # 合併到非預設分支時 GitHub 不建「Closes」關聯，所以從 timeline 找提到它的 PR，再用 PR 的「相關 issue」確認
+              q = ("query($o:String!,$n:String!,$i:Int!){repository(owner:$o,name:$n){issue(number:$i){parent{number "
+                   "subIssues(first:100){nodes{number timelineItems(itemTypes:[CROSS_REFERENCED_EVENT],first:100){nodes{"
+                   "... on CrossReferencedEvent{source{... on PullRequest{number merged body repository{nameWithOwner}}}}}}}}}}}}")
+              for n in issues:
+                  r = gh(["api", "graphql", "--input", "-"], {"query": q, "variables": {"o": owner, "n": name, "i": n}}, check=False)
+                  data = json.loads(r.stdout or "{}")
+                  if r.returncode != 0 or data.get("errors"):
+                      reasons.append(f"#{n} 查不到 Epic 資料，當成 Epic 第一張")
+                      continue
+                  parent = data["data"]["repository"]["issue"]["parent"]
+                  if not parent:
+                      continue
+                  def merged_pr(sub):
+                      for ev in sub["timelineItems"]["nodes"]:
+                          src = (ev or {}).get("source") or {}
+                          if (src.get("merged") and src.get("number") != int(NUM)
+                                  and (src.get("repository") or {}).get("nameWithOwner") == REPO
+                                  and sub["number"] in related(src.get("body"))):
+                              return True
+                      return False
+                  merged = [s for s in parent["subIssues"]["nodes"] if s["number"] != n and merged_pr(s)]
+                  if not merged:
+                      reasons.append(f"#{n} 是 Epic #{parent['number']} 的第一張")
+
+          if reasons:
+              if auto_on:
+                  gh(["pr", "merge", NUM, "--repo", REPO, "--disable-auto"], token=token, check=False)
+              if ok and not has_label:  # 還沒審查通過（新 commit 後）只關自動合併，審查通過時再貼
+                  if gh(["api", f"repos/{REPO}/labels/{LABEL['name']}"], check=False).returncode != 0:
+                      api(f"repos/{REPO}/labels", LABEL, "POST")
+                  api(f"repos/{REPO}/issues/{NUM}/labels", {"labels": [LABEL["name"]]}, "POST")
+                  comment("\n".join(["## 🙋 需要人工處理", "", "**待合併**",
+                                     "- 要做什麼：這個 PR 符合合併閘門的排除條件，GitHub 不會自動合併；看過後自己合併",
+                                     "- 原因：" + "；".join(reasons),
+                                     "- 解除條件：PR 合併或關閉時自動拿掉", "",
+                                     "<!-- github-workflow: human-attention labels=merge -->",
+                                     "<!-- github-workflow: merge-gate state=hold -->"]))
+              print("待合併：" + "；".join(reasons))
+          elif ok:
+              sha = pr["head"]["sha"]
+              r = gh(["pr", "merge", NUM, "--repo", REPO, "--auto", "--merge", "--match-head-commit", sha], token=token, check=False)
+              if r.returncode != 0 and "clean status" in (r.stderr + r.stdout):
+                  # 必要檢查已經全過：GitHub 不接受開自動合併，直接合併（head 仍是審查過的那個才合）
+                  r = gh(["pr", "merge", NUM, "--repo", REPO, "--merge", "--match-head-commit", sha], token=token, check=False)
+              merged_now = bool(api(f"repos/{REPO}/pulls/{NUM}").get("merged"))
+              if merged_now:
+                  if has_label:
+                      gh(["api", f"repos/{REPO}/issues/{NUM}/labels/{LABEL['name']}", "-X", "DELETE"], check=False)
+                  comment("合併閘門：沒有符合排除條件，必要檢查已經全過，已由 GitHub 合併。\n\n"
+                          "<!-- github-workflow: merge-gate state=auto -->")
+                  print("已合併")
+              elif r.returncode != 0:
+                  print("::warning::開不了自動合併：" + (r.stderr.strip() or r.stdout.strip()))
+                  if not has_label:
+                      api(f"repos/{REPO}/issues/{NUM}/labels", {"labels": [LABEL["name"]]}, "POST")
+                      comment("\n".join(["## 🙋 需要人工處理", "", "**待合併**",
+                                         "- 要做什麼：開不了 GitHub 的自動合併；看過後自己合併",
+                                         "- 原因：" + ((r.stderr.strip() or r.stdout.strip())[:200] or "不明") + "（常見：repo 設定沒開「Allow auto-merge」、目標分支沒有必要檢查）",
+                                         "- 解除條件：PR 合併或關閉時自動拿掉", "",
+                                         "<!-- github-workflow: human-attention labels=merge -->",
+                                         "<!-- github-workflow: merge-gate state=hold -->"]))
+              else:
+                  if has_label:
+                      gh(["api", f"repos/{REPO}/issues/{NUM}/labels/{LABEL['name']}", "-X", "DELETE"], check=False)
+                  if not auto_on:
+                      comment("合併閘門：沒有符合排除條件，已開啟 GitHub 自動合併，必要檢查全過時由 GitHub 合併。\n\n"
+                              "<!-- github-workflow: merge-gate state=auto -->")
+                  print("已開啟自動合併")
+          PY

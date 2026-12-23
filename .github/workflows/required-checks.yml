@@ -1,0 +1,198 @@
+# github-workflow：合併前的兩個必要檢查（github-issue-loop〈GitHub 把關合併〉）
+# 放在專案的 .github/workflows/required-checks.yml，再把兩個檢查加進起始分支的分支保護（必要檢查）：
+#   - 受保護路徑（commit status）：PR 改到 PROTECTED_PATHS，或新增 .skip( / .only( 就失敗
+#   - 審查通過（commit status）：最新一則審查 comment 的標記 head 等於 PR 目前的 head、結論是 ✅、
+#     PR 有「審核完成」、沒有「待確認追蹤」才成功
+#   兩個都在 PR 的每個事件（開啟、新 commit、標籤變動、審查 comment）重算，標在 PR 目前的 head
+#   受保護路徑失敗時：貼「待合併」並留言列出檔案（每個 head 一次）；使用者看過後在網頁貼「已確認受保護路徑」就放行，
+#     PR 有新 commit 時自動拿掉這個標籤（確認的是舊內容）。loop 不貼這個標籤（切標籤腳本不接受）
+# 分支保護的必要檢查來源選「GitHub Actions」，不要選 Any source
+# 用 pull_request_target：跑的是目標分支上已合併的這份檔案，PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
+# issue_comment 事件只用預設分支上的 workflow：起始分支不是預設分支時，這個檔兩邊都要有
+# 說明見 github-workflow 的 skills/github-issue-loop/SKILL.md〈GitHub 把關合併〉
+name: required-checks
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+  issue_comment:
+    types: [created, edited]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  statuses: write
+
+env:
+  # ===== 專案設定 =====
+  # 受保護路徑：一行一個 glob（** 跨資料夾、* 不跨；結尾 / 代表整個資料夾）。
+  # 和 .claude/github-issue-loop.md 的「受保護路徑」相同（loop 啟動時會比對）；.github/workflows/ 一定要留，workflow 也能寫 status
+  PROTECTED_PATHS: |
+    e2e/acceptance/
+    .github/workflows/
+  # ===== 設定到此 =====
+
+jobs:
+  # 記下確認、拿掉失效的標籤：不設 concurrency，每個事件一定會執行（不會被排隊取消）
+  label-sync:
+    name: 同步「已確認受保護路徑」
+    if: >-
+      github.event_name == 'pull_request_target' && (
+        github.event.action == 'synchronize' || github.event.action == 'reopened' ||
+        (github.event.action == 'labeled' && github.event.label.name == '已確認受保護路徑'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拿掉失效的標籤，或記下確認時的 commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUM: ${{ github.event.pull_request.number }}
+          ACTION: ${{ github.event.action }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          python3 - <<'PY'
+          import json, os, subprocess
+          REPO, NUM, ACTION, HEAD = (os.environ[k] for k in ("REPO", "NUM", "ACTION", "EVENT_HEAD"))
+          OK_LABEL = "已確認受保護路徑"
+          if ACTION in ("synchronize", "reopened"):
+              # 有新 commit，或重新開啟（關閉期間可能推了 commit）：使用者確認的是舊內容，一律拿掉
+              r = subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/labels/{OK_LABEL}", "-X", "DELETE"], capture_output=True, text=True)
+              out = r.stderr + r.stdout
+              if r.returncode != 0 and "404" not in out and "Label does not exist" not in out:
+                  raise SystemExit(f"拿不掉「{OK_LABEL}」：{out.strip()}")
+              print(f"拿掉「{OK_LABEL}」（沒有時略過）")
+          else:
+              # 使用者貼上標籤：由 GitHub Actions 留言記下當時的 commit，checks 只認這個標記
+              body = (f"已確認受保護路徑（commit `{HEAD[:7]}`）。之後有新 commit 或重新開啟，會自動拿掉標籤、要重看。\n\n"
+                      f"<!-- github-workflow: pathok head={HEAD} -->")
+              subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/comments", "-X", "POST", "--input", "-"],
+                             input=json.dumps({"body": body}), text=True, check=True, capture_output=True)
+              print(f"記下確認的 commit {HEAD[:7]}")
+          PY
+
+  checks:
+    name: 計算受保護路徑與審查通過
+    needs: label-sync
+    # label-sync 被略過（其他事件）或失敗時照樣執行：失敗時標籤沒拿掉，但沒有目前 commit 的確認標記就不會放行
+    if: always() && (github.event_name == 'pull_request_target' || github.event.issue.pull_request)
+    # 同一個 PR 一次算一個；排隊中的會被更新的事件取代（後面那次讀的是最新狀態，結果一樣）
+    concurrency:
+      group: required-checks-${{ github.event.pull_request.number || github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    steps:
+      - name: 標上「受保護路徑」「審查通過」commit status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUM: ${{ github.event.pull_request.number || github.event.issue.number }}
+          ACTION: ${{ github.event.action }}
+          EVENT: ${{ github.event_name }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/$REPO/pulls/$NUM" > pr.json
+          gh api "repos/$REPO/pulls/$NUM/files?per_page=100" --paginate --slurp > files.json
+          gh api "repos/$REPO/issues/$NUM/comments?per_page=100" --paginate --slurp > comments.json
+          python3 - <<'PY'
+          import json, os, re, subprocess
+          pr = json.load(open("pr.json", encoding="utf-8"))
+          if pr["state"] != "open":
+              raise SystemExit(0)
+          head = pr["head"]["sha"]
+          REPO, NUM = os.environ["REPO"], os.environ["NUM"]
+          EVENT, ACTION = os.environ.get("EVENT"), os.environ.get("ACTION")
+          # 只標在觸發這次的 head：PR 已經有更新的 commit 時不寫，交給那個 commit 的執行
+          if EVENT == "pull_request_target" and os.environ.get("EVENT_HEAD") and os.environ["EVENT_HEAD"] != head:
+              print("PR 已經有更新的 commit，這次不寫 status")
+              raise SystemExit(0)
+          OK_LABEL, HOLD = "已確認受保護路徑", {"name": "待合併", "color": "F5B7B1", "description": "審查通過，但符合合併閘門的排除條件，等使用者合併"}
+          labels = {l["name"] for l in pr.get("labels", [])}
+          comments = [c for page in json.load(open("comments.json", encoding="utf-8")) for c in page]
+          # 有標籤、而且 GitHub Actions 記下的確認 commit 就是目前的 head 才放行（label-sync 留的標記；別人留的同樣標記不算）
+          ok_marker = f"<!-- github-workflow: pathok head={head} -->"
+          confirmed = OK_LABEL in labels and any(
+              ok_marker in (c.get("body") or "") and (c.get("user") or {}).get("login") == "github-actions[bot]" for c in comments)
+
+          def post(context, state, desc, url):
+              body = {"state": state, "context": context, "description": desc[:140], "target_url": url}
+              subprocess.run(["gh", "api", f"repos/{os.environ['REPO']}/statuses/{head}", "-X", "POST", "--input", "-"],
+                             input=json.dumps(body), text=True, check=True, capture_output=True)
+              print(f"{context}：{state}（{desc}）")
+
+          # 受保護路徑
+          def to_re(glob):
+              glob = glob.strip()
+              if glob.endswith("/"):
+                  glob += "**"
+              out, i = "", 0
+              while i < len(glob):
+                  if glob.startswith("**/", i):
+                      out += "(?:.*/)?"; i += 3
+                  elif glob.startswith("**", i):
+                      out += ".*"; i += 2
+                  elif glob[i] == "*":
+                      out += "[^/]*"; i += 1
+                  elif glob[i] == "?":
+                      out += "[^/]"; i += 1
+                  else:
+                      out += re.escape(glob[i]); i += 1
+              return re.compile(out + "$")
+          pats = [to_re(g) for g in os.environ["PROTECTED_PATHS"].splitlines() if g.strip()]
+          files = [f for page in json.load(open("files.json", encoding="utf-8")) for f in page]
+          bad = []
+          for f in files:
+              names = [f["filename"]] + ([f["previous_filename"]] if f.get("previous_filename") else [])
+              if any(p.match(n) for p in pats for n in names):
+                  bad.append(f"改到受保護路徑：{f['filename']}")
+              for line in (f.get("patch") or "").splitlines():
+                  if line.startswith("+") and not line.startswith("+++") and re.search(r"\.(skip|only)\s*\(", line):
+                      bad.append(f"新增 .skip／.only：{f['filename']}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
+              s.write("## 受保護路徑\n\n" + ("\n".join(f"- {b}" for b in bad) if bad else "沒有改到受保護路徑，也沒有新增 .skip／.only") + "\n")
+          run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['REPO']}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+          if bad and confirmed:
+              post("受保護路徑", "success", f"使用者已確認受保護路徑（{len(bad)} 項）", run_url)
+          elif bad:
+              hint = "；有「已確認受保護路徑」但不是對目前的 commit 確認的，拿掉再貼一次" if OK_LABEL in labels else ""
+              post("受保護路徑", "failure", f"{bad[0]}（共 {len(bad)} 項）{hint}", run_url)
+              marker = f"<!-- github-workflow: protected-paths head={head} -->"
+              if not any(marker in (c.get("body") or "") for c in comments):
+                  if subprocess.run(["gh", "api", f"repos/{REPO}/labels/{HOLD['name']}"], capture_output=True).returncode != 0:
+                      subprocess.run(["gh", "api", f"repos/{REPO}/labels", "-X", "POST", "--input", "-"], input=json.dumps(HOLD), text=True, capture_output=True)
+                  if HOLD["name"] not in labels:
+                      subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/labels", "-X", "POST", "--input", "-"],
+                                     input=json.dumps({"labels": [HOLD["name"]]}), text=True, capture_output=True)
+                  text = "\n".join(["## 🙋 需要人工處理", "", "**待合併**",
+                                    "- 要做什麼：這個 PR 改到受保護路徑（或新增 .skip／.only），GitHub 不會讓它合併。看過下列檔案，沒問題就在 PR 貼上「已確認受保護路徑」，「受保護路徑」檢查會放行；之後再有新 commit，這個標籤會自動拿掉、要重看",
+                                    *[f"  - {b}" for b in bad[:30]],
+                                    "- 解除條件：PR 合併或關閉時自動拿掉", "",
+                                    "<!-- github-workflow: human-attention labels=merge -->", marker])
+                  subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/comments", "-X", "POST", "--input", "-"],
+                                 input=json.dumps({"body": text}), text=True, check=True, capture_output=True)
+          else:
+              post("受保護路徑", "success", "沒有改到受保護路徑", run_url)
+
+          # 審查通過
+          reviews = [c for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")]
+          state, desc = "pending", "還沒有審查 comment"
+          if reviews:
+              body = reviews[-1]["body"].replace("\r", "")
+              m = re.search(r"<!-- git-mr-review: base=\S+ head=([0-9a-f]+) -->", body)
+              conclusion = ""
+              cm = re.search(r"^## 審核結論\s*\n+(.+)$", body, flags=re.M)
+              if cm:
+                  conclusion = cm.group(1).replace("**", "").strip()
+              if not m or m.group(1) != head:
+                  state, desc = "failure", "最新的審查不是目前的 head，要重新審查"
+              elif not conclusion.startswith("✅"):
+                  state, desc = "failure", f"審核結論：{conclusion or '找不到'}"
+              elif "待確認追蹤" in labels:
+                  state, desc = "failure", "有待確認追蹤，合併前先確認要不要開 issue"
+              elif "審核完成" not in labels:
+                  # 審查流程最後才切「審核完成」（在「待確認追蹤」之後），沒有它代表標籤還沒貼完
+                  state, desc = "pending", "等審查流程貼上「審核完成」"
+              else:
+                  state, desc = "success", conclusion
+          post("審查通過", state, desc, f"{pr['html_url']}#issuecomment-{reviews[-1]['id']}" if reviews else pr["html_url"])
+          PY

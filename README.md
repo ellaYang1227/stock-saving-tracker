@@ -70,6 +70,14 @@ npm run dev
 | `npm run lint:css` | **推送前必跑**：Stylelint 檢查 `src/` 的 CSS |
 | `npm run lint:css:fix` | Stylelint 自動修正 |
 
+### 測試
+
+| 指令 | 用途 |
+|---|---|
+| `npm test` | **推送前必跑**：邏輯與元件測試（Vitest，跑一次） |
+| `npm run test:watch` | 改程式時讓 Vitest 持續重跑 |
+| `npm run test:e2e` | **推送前必跑**：畫面與操作測試（Playwright），先建置再用 `vite preview` 跑 390、360、1280 三種寬度。第一次要先 `npx playwright install chromium` |
+
 ### 本機 Supabase
 
 | 指令 | 用途 |
@@ -96,13 +104,15 @@ npm run dev
 ```
 stock-saving-tracker/
 ├── .claude/
-│   ├── agents/code-reviewer.md   # PR 審查標準
+│   ├── agents/                   # 自動開發的四個角色：規格、實作、測試、審查（見「自動開發」）
+│   ├── github-issue-loop.md      # 自動開發的設定
 │   └── settings.json             # 專案啟用的 Claude Code plugin
 ├── .github/workflows/            # GitHub Actions（見「CI / CD 與部署」）
 ├── docs/
 │   ├── code-review/              # PR 審查完整版（不進版控）
 │   ├── design/                   # 介面規則與 App 圖示原始檔
 │   └── issue/                    # 還沒結案的 issue 檔；batch/ 放批次清單與規格紀錄，archive/ 放 GitHub 已結案的
+├── e2e/                          # Playwright 測試；acceptance/ 放每張功能卡的驗收測試（檔名帶 issue 編號，自動開發不能改）
 ├── public/icons/                 # 由 npm run icons 產生，請勿手改
 ├── scripts/                      # 開發用的 Node 腳本
 ├── src/
@@ -113,6 +123,7 @@ stock-saving-tracker/
 │   ├── pages/                    # 還沒歸到功能的頁面
 │   ├── index.css                 # Tailwind 進入點與顏色變數
 │   ├── main.tsx                  # 把 App 掛到 #root
+│   ├── test/                     # Vitest 共用設定；測試檔本身放在被測檔旁邊
 │   └── vite-env.d.ts             # Vite 與環境變數的型別
 ├── supabase/
 │   ├── functions/                # Edge Functions，一個資料夾一支
@@ -132,11 +143,14 @@ stock-saving-tracker/
 ├── stylelint.config.js           # Stylelint 設定
 ├── tsconfig.json                 # TypeScript 專案參照
 ├── tsconfig.app.json             # 瀏覽器端 TypeScript 設定（src/）
-├── tsconfig.node.json            # 建置工具 TypeScript 設定（vite.config.ts）
-└── vite.config.ts                # Vite、Tailwind、PWA 建置設定
+├── playwright.config.ts          # Playwright 設定（見「測試」）
+├── tsconfig.e2e.json             # Playwright 測試的 TypeScript 設定（e2e/）
+├── tsconfig.node.json            # 建置工具 TypeScript 設定（vite.config.ts、vitest.config.ts）
+├── vite.config.ts                # Vite、Tailwind、PWA 建置設定
+└── vitest.config.ts              # Vitest 設定（沿用 vite.config.ts）
 ```
 
-`dist/`、`node_modules/`、`supabase/.temp/` 是產生的檔案，不進版控。
+`dist/`、`node_modules/`、`supabase/.temp/`、`test-results/`、`playwright-report/` 是產生的檔案，不進版控。
 
 ## 推送前檢查
 
@@ -144,6 +158,8 @@ stock-saving-tracker/
 npm run lint
 npm run lint:css
 npm run build
+npm test
+npm run test:e2e
 npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 ```
 
@@ -157,8 +173,10 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | 範圍 | 現況 |
 |---|---|
 | 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
-| 前端元件與邏輯 | ❌ 還沒有測試框架，等第一個有計算邏輯的功能卡（例如手續費、損益）再決定 |
-| 端對端（實際操作畫面） | ❌ 目前在 PR 審查時用瀏覽器實測 |
+| 前端元件與邏輯 | ⚠️ Vitest＋Testing Library（jsdom），目前只有共用表單、提示卡；測試檔放在被測檔旁邊，命名 `*.test.ts(x)` |
+| 畫面與操作 | ⚠️ Playwright，跑在建置後的檔案，390×844（基準）、360、1280 三種寬度；目前只有 App 外框與分頁列（`e2e/`）。每張功能卡的驗收測試放 `e2e/acceptance/`，檔名帶 issue 編號 |
+| 需要登入、資料庫的畫面 | ❌ 還沒有：測試用的建置清空了 Supabase 設定，不會連到正式專案；之後改連本機 Supabase（`npx supabase start`） |
+| 已完成的功能卡（US-0.1～US-0.4）的驗收測試 | ❌ 沒有補，之後改到時再補 |
 | 排程程式（Edge Function） | ⚠️ 時段日期、備援延遲門檻、三處時段一致、每日檢查的通知內容有單元測試（`slots.test.ts`、`slots.consistency.test.ts`、`daily-check/report.test.ts`），CI 的「lint 與建置」會跑，連同 `index.ts` 的型別檢查。本機要跑時執行 `npx deno test --allow-read supabase/functions`；其他在本機用 `functions serve` 以 curl 實測 |
 
 權限測試一個主題一個檔，命名 `<主題>.test.sql`。本機與 CI 的預設權限由 `supabase/migrations/20261214000000_match_hosted_default_privileges.sql` 改成和正式專案一樣（新資料表不自動授權），所以漏寫 `grant` 會在本機與 PR 檢查就失敗，不會等部署後才發現。
@@ -195,11 +213,14 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 
 | 工作流程 | 觸發 | 做什麼 | 失敗時 |
 |---|---|---|---|
-| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
+| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置、Vitest、Playwright（失敗時報告存成 Artifact `playwright-report`）；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |
-| `discord-notify.yml` | PR、issue 的標籤改變 | PR 審核完成、issue 需協助時通知 Discord | 不影響合併 |
+| `required-checks.yml` | PR 的每個事件、PR 上的留言 | 算「受保護路徑」（改到 `e2e/acceptance/`、`.github/workflows/`，或新增 `.skip(`、`.only(` 就失敗）與「審查通過」（最新的審查是 ✅、對到目前的 commit） | 列為必要檢查後不能合併 |
+| `merge-gate.yml` | PR 貼「審核完成」、拿掉「待確認追蹤」等 | 合併閘門：符合〈自動開發〉的合併邊界就貼「待合併」，否則開 GitHub 自動合併；目前自動合併關閉，一律貼「待合併」 | 不影響合併 |
+| `human-attention.yml` | issue、PR 貼上人工介入標籤 | 留言寫要做什麼、怎樣算處理完；issue 的「需協助」「待驗收」「需設計確認」通知 Discord | 不影響合併 |
+| `discord-notify.yml` | PR 貼「審核完成」、PR 自動合併 | 通知 Discord，第二行標明需不需要人工處理 | 不影響合併 |
 
 - `main` 有分支保護：上面兩項 CI 檢查沒過不能合併，管理員也一樣；不要求審核人數
 - **合併到 `main` 就自動部署正式站，沒有人工確認關卡**
@@ -240,6 +261,14 @@ service worker 用「提示更新」：有新版時顯示提示，使用者按�
 
 ECharts 只從 `src/lib/echarts.ts` 引入用到的圖表類型；新的圖表類型在 `echarts.ts` 註冊。原本打算用到圖表的頁面以 `React.lazy` 延後載入，但這和〈PWA 更新〉的限制衝突：做第一個圖表頁時，先補上載入失敗的處理再延後載入。
 
+### 自動開發
+
+github-issue-loop 在 Ella 的筆電上自動處理「Phase 1 · MVP」的「待處理」issue：領 issue、實作（實作 agent）、跑測試（測試 agent）、開 PR、審查（code-reviewer）、依審查修正。規則與合併邊界見 `CLAUDE.md`〈自動開發〉，設定見 `.claude/github-issue-loop.md`。
+
+- **啟動**：筆電插電、關掉睡眠（或在 Claude 桌面 app 開保持喚醒），在這個專案開 Claude Code，輸入 `/loop 10m /github-workflow:github-issue-loop`。第一次前先確認 github-workflow plugin 是 0.6.0 以上
+- **停止**：在那個工作階段說「停止 loop」，或關掉工作階段；做到一半的 issue 會停在原本的狀態，下次啟動時接著做
+- **要人處理的事**：看板的「待人工處理」欄，Discord 第二行寫「🙋 需要人工處理」的通知
+
 ## 疑難排解
 
 | 症狀 | 原因 | 處理 |
@@ -264,6 +293,8 @@ ECharts 只從 `src/lib/echarts.ts` 引入用到的圖表類型；新的圖表�
 | 圖表 | Apache ECharts | 按需引入、延遲載入 |
 | PWA | vite-plugin-pwa | 提示更新 |
 | 後端與登入 | Supabase | Postgres＋RLS、Google 登入、Edge Functions、Cron、Vault |
+| 邏輯與元件測試 | Vitest＋Testing Library | 沿用 Vite 設定，不另外設定 alias |
+| 畫面與操作測試 | Playwright | 跑建置後的檔案，和正式站一樣 |
 | 程式碼檢查 | ESLint | |
 | 樣式檢查 | Stylelint | |
 | 部署 | Cloudflare Pages | |

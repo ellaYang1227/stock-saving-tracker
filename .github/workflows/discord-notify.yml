@@ -1,16 +1,18 @@
-# github-workflow：狀態標籤變動時發 Discord 通知
+# github-workflow：發 Discord 通知，第二行標明需不需要人工處理
 # 放在專案的 .github/workflows/discord-notify.yml，說明見 github-workflow 的 references/notifications.md
-#   - PR 被貼上「審核完成」：附審核結論，有「待確認追蹤」時提醒合併前先確認
-#   - issue 被貼上「需協助」
-# 第一行是「專案名稱（repo 名稱）」，專案名稱放在 repo 的 Actions 變數 PROJECT_NAME；沒設時只寫 repo 名稱
+#   - PR 貼上「審核完成」：審核結論＋目前的人工介入標籤（「待確認追蹤」「待合併」併在這則，不另外發）
+#     repo 有合併閘門（.github/workflows/merge-gate.yml）時，先等閘門判斷完（最多 3 分鐘）再發
+#   - issue 貼上「需協助」「待驗收」「需設計確認」：由 human-attention.yml 發（和留言一樣，同時貼的合成一則），這裡不發
+#   - PR 由 GitHub 自動合併：「不需人工處理：已自動合併」（自動合併要用 MERGE_TOKEN 開，見 merge-gate.yml）
+#     貼「審核完成」時必要檢查已經全過、閘門直接合併的，併在審核完成那則（「已由 GitHub 合併」），不另外發
+# 每則：第一行「專案名稱（repo 名稱）」，第二行「🙋 需要人工處理：…」或「不需人工處理：…」，再來是事件、標題、連結
+# 專案名稱放在 repo 的 Actions 變數 PROJECT_NAME；沒設時只寫 repo 名稱
 # Webhook 網址放在 repo 的 Secret DISCORD_WEBHOOK_URL；沒設時這個 workflow 什麼都不做
 name: discord-notify
 
 on:
   pull_request:
-    types: [labeled]
-  issues:
-    types: [labeled]
+    types: [labeled, closed]
 
 permissions:
   contents: read
@@ -20,8 +22,8 @@ permissions:
 jobs:
   notify:
     if: >-
-      (github.event_name == 'pull_request' && github.event.label.name == '審核完成') ||
-      (github.event_name == 'issues' && github.event.label.name == '需協助')
+      (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == '審核完成') ||
+      (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.auto_merge)
     runs-on: ubuntu-latest
     steps:
       - name: 發到 Discord
@@ -31,6 +33,8 @@ jobs:
           REPO: ${{ github.repository }}
           PROJECT: ${{ vars.PROJECT_NAME }}
           EVENT: ${{ github.event_name }}
+          ACTION: ${{ github.event.action }}
+          LABEL: ${{ github.event.label.name }}
           NUM: ${{ github.event.pull_request.number || github.event.issue.number }}
           TITLE: ${{ github.event.pull_request.title || github.event.issue.title }}
           LINK: ${{ github.event.pull_request.html_url || github.event.issue.html_url }}
@@ -39,24 +43,64 @@ jobs:
             echo "沒有設定 DISCORD_WEBHOOK_URL，略過通知"
             exit 0
           fi
-          SOURCE="${REPO#*/}"
-          if [ -n "$PROJECT" ]; then
-            SOURCE="${PROJECT}（${SOURCE}）"
-          fi
-          if [ "$EVENT" = "pull_request" ]; then
-            # 最新一則審查 comment 的「## 審核結論」下一行，去掉粗體
-            CONCLUSION=$(gh api "repos/$REPO/issues/$NUM/comments" --paginate --jq '.[].body | select(contains("## 審核結論"))' \
-              | tr -d '\r' | awk '/^## 審核結論/{f=1;c="";next} f&&NF{c=$0;f=0} END{print c}' | sed 's/\*\*//g')
-            MSG="PR #$NUM 審核完成：${CONCLUSION:-（沒有審查 comment）}"
-            # 標籤讀現在的（事件裡的是貼上「審核完成」那一刻的）
-            if gh api "repos/$REPO/issues/$NUM" --jq '.labels[].name' | grep -qx '待確認追蹤'; then
-              MSG="$MSG｜有追蹤事項，合併前先確認要不要開 issue"
-            fi
-          else
-            MSG="issue #$NUM 需協助"
-          fi
-          TEXT=$(printf '%s\n%s\n%s\n%s' "$SOURCE" "$MSG" "$TITLE" "$LINK")
+          python3 - <<'PY'
+          import json, os, re, subprocess, time, urllib.request
+          REPO, NUM, ACTION = (os.environ[k] for k in ("REPO", "NUM", "ACTION"))
+
+          def api(path, slurp=False):
+              args = ["gh", "api", path] + (["--paginate", "--slurp"] if slurp else [])
+              r = subprocess.run(args, capture_output=True, text=True)
+              if r.returncode != 0:
+                  return None
+              data = json.loads(r.stdout or "null")
+              return [x for page in data for x in page] if slurp else data
+
+          source = REPO.split("/", 1)[1]
+          if os.environ.get("PROJECT"):
+              source = f"{os.environ['PROJECT']}（{source}）"
+
+          if ACTION == "closed":
+              status = "不需人工處理：已自動合併"
+              event = f"PR #{NUM} 已由 GitHub 自動合併"
+          else:
+              comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", slurp=True) or []
+              reviews = [c["body"].replace("\r", "") for c in comments if "## 審核結論" in (c.get("body") or "")]
+              review = reviews[-1] if reviews else ""
+              m = re.search(r"^## 審核結論\s*\n+(.+)$", review, flags=re.M)
+              conclusion = m.group(1).replace("**", "").strip() if m else "（沒有審查 comment）"
+              by_loop = "自動審查（github-issue-loop）" in review
+              pr = api(f"repos/{REPO}/pulls/{NUM}") or {}
+              # 有合併閘門時等它判斷完：開了自動合併、貼了「待合併」，或有「待確認追蹤」（閘門不判斷）；最多 3 分鐘
+              if conclusion.startswith("✅") and api(f"repos/{REPO}/contents/.github/workflows/merge-gate.yml") is not None:
+                  for _ in range(12):
+                      names = {l["name"] for l in pr.get("labels", [])}
+                      if pr.get("merged") or pr.get("auto_merge") or "待合併" in names or "待確認追蹤" in names:
+                          break
+                      time.sleep(15)
+                      pr = api(f"repos/{REPO}/pulls/{NUM}") or pr
+              names = {l["name"] for l in pr.get("labels", [])}
+              todo = []
+              if "待確認追蹤" in names:
+                  todo.append("待確認追蹤（合併前確認追蹤事項要不要開 issue）")
+              if "待合併" in names:
+                  todo.append("待合併（符合排除條件，看過後自己合併）")
+              if pr.get("merged"):
+                  status = "不需人工處理：必要檢查已經全過，已由 GitHub 合併"
+              elif todo:
+                  status = "🙋 需要人工處理：" + "、".join(todo)
+              elif conclusion.startswith("✅") and pr.get("auto_merge"):
+                  status = "不需人工處理：已開啟自動合併，必要檢查全過時由 GitHub 合併"
+              elif conclusion.startswith("✅"):
+                  status = "🙋 需要人工處理：等你合併"
+              elif by_loop:
+                  status = "不需人工處理：🔄 修正後重新送審，loop 會自己修"
+              else:
+                  status = "🙋 需要人工處理：依審查修正後重新送審"
+              event = f"PR #{NUM} 審核完成：{conclusion}"
+          text = "\n".join([source, status, event, os.environ["TITLE"], os.environ["LINK"]])
           # allowed_mentions 為空：內文出現 @everyone 之類也不會通知整個頻道
-          jq -n --arg c "$TEXT" '{content: $c, allowed_mentions: {parse: []}}' \
-            | curl -sS --fail -H 'Content-Type: application/json' -d @- "$WEBHOOK" > /dev/null
-          echo "已通知：$SOURCE $MSG"
+          req = urllib.request.Request(os.environ["WEBHOOK"], data=json.dumps({"content": text, "allowed_mentions": {"parse": []}}).encode(),
+                                       headers={"Content-Type": "application/json", "User-Agent": "github-workflow-discord-notify"})
+          urllib.request.urlopen(req, timeout=20).read()
+          print("已通知：" + status)
+          PY
