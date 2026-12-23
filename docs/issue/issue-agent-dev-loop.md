@@ -97,18 +97,18 @@
 
 ## 驗收條件
 
-- [ ] AC1 `npm test`、`npm run test:e2e`（三種寬度）各至少一個針對現有共用元件的測試並通過
-- [ ] AC2 CI「lint 與建置」跑兩種測試，失敗時 PR 不能合併
-- [ ] AC3 `.claude/github-issue-loop.md` 照〈規則或規格〉填好；四個角色的 agent 定義各有不同顏色，測試、審查 agent 沒有寫檔工具
-- [ ] AC4 CLAUDE.md 寫明 loop 的對外動作例外、合併邊界 A～F、遇到原型沒畫或規格不清時的處理
-- [ ] AC5 README 寫明測試指令與 loop 在筆電的啟動、停止
-- [ ] AC6 試跑：至少一張 issue 由 loop 從「待處理」走到 ✅ 可合併（自動合併關閉），實作、測試、審查由三個不同的 agent 處理
-- [ ] AC7 toolkit 0.6.0 後：「受保護路徑」「審查通過」是 main 的必要檢查，合併閘門依 A～F 開自動合併或加「待合併」
+- [x] AC1 `npm test`、`npm run test:e2e`（三種寬度）各至少一個針對現有共用元件的測試並通過
+- [x] AC2 CI「lint 與建置」跑兩種測試，失敗時 PR 不能合併
+- [x] AC3 `.claude/github-issue-loop.md` 照〈規則或規格〉填好；四個角色的 agent 定義各有不同顏色，測試、審查 agent 沒有寫檔工具
+- [x] AC4 CLAUDE.md 寫明 loop 的對外動作例外、合併邊界 A～F、遇到原型沒畫或規格不清時的處理
+- [x] AC5 README 寫明測試指令與 loop 在筆電的啟動、停止
+- [ ] AC6 試跑：至少一張 issue 由 loop 從「待處理」走到 ✅ 可合併（自動合併關閉），實作、測試、審查由三個不同的 agent 處理（未驗證：要在筆電啟動 loop 試跑；預計筆電的 github-workflow 更新到 0.6.0 以上後確認）
+- [ ] AC7 toolkit 0.6.0 後：「受保護路徑」「審查通過」是 main 的必要檢查，合併閘門依 A～F 開自動合併或加「待合併」（部分驗證：「受保護路徑」「審查通過」已加進 main 的必要檢查、來源 GitHub Actions，並開啟 Allow auto-merge（2026-12-23）；合併閘門的行為未驗證，預計用 AC6 試跑的 PR 確認。受保護路徑「既有：supabase/migrations/」要等 https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/14（github-repo-init 套用完整規範，github-workflow 0.7.0）合併、更新 `required-checks.yml` 後才生效，屆時開一個改既有 migration 的 PR 確認會被擋）
 
 **共同**
 
-- [ ] `npm run lint`、`npm run lint:css`、`npm run build` 通過
-- [ ] 新決定記在 `docs/issue/batch/stock-app-規格紀錄.md` 並寫日期
+- [x] `npm run lint`、`npm run lint:css`、`npm run build` 通過
+- [x] 新決定記在 `docs/issue/batch/stock-app-規格紀錄.md` 並寫日期
 
 ## 驗收測試
 
