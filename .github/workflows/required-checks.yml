@@ -31,6 +31,7 @@ env:
   PROTECTED_PATHS: |
     e2e/acceptance/
     .github/workflows/
+    既有：supabase/migrations/
   # ===== 設定到此 =====
 
 jobs:

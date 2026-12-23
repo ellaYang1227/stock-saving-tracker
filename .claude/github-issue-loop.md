@@ -15,7 +15,7 @@
   - npm run test:e2e
 - 受保護路徑：
   - e2e/acceptance/
-  - supabase/migrations/ 裡已經存在的檔案（新增 migration 可以；workflow 只檢查 e2e/acceptance/ 與 .github/workflows/，改到 migration 的 PR 由合併閘門交給 Ella）
+  - 既有：supabase/migrations/（只擋修改已套用的 migration，新增可以；github-workflow 0.7.0 起 workflow 才看得懂「既有：」，之前由合併閘門 A 交給 Ella）
 - 實作用的 agent：implementer
 - 測試用的 agent：tester
 
