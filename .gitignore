@@ -24,3 +24,7 @@ Thumbs.db
 
 # PR 審查完整版與截圖
 docs/code-review/
+
+# 測試報告
+test-results/
+playwright-report/

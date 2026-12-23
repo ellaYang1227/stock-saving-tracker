@@ -29,11 +29,27 @@
 - 每張新資料表在 `supabase/tests/` 補權限測試
 - 已套用的 migration 不回頭改（連註解也不改）；要改就加新的 migration
 - `sb_secret_`、service role 金鑰不進 repo、不進前端
+- 有 migration 的 PR 由 Ella 合併，合併後由 Ella 執行 `db push --remote`
 
 ## 流程
 
 - 每張功能卡一個分支、一個 PR；PR 要通過「lint 與建置」「資料庫權限測試」才能合併（main 有分支保護，管理員也一樣）
 - 規格引用照 github-workflow 0.5.1：github-issue〈邊界（任何情況都不可違反）〉。repo 裡的檔案寫完整網址加〈標題〉，例如 `https://github.com/ellaYang1227/stock-saving-tracker/issues/7`〈排程時段〉
 - PR 合併後補勾驗收條件與〈測試方式〉、「待驗收」標籤、issue 檔歸檔，照 github-workflow 0.5.1：github-pr-review〈合併後補勾驗收條件〉〈合併後歸檔 issue 檔〉、github-issue〈手動關閉的 issue〉〈補驗收〉
-- 會寫入正式 Supabase（`--remote`）、改 GitHub 設定、發 PR 留言等對外動作，先問 Ella
+- 會寫入正式 Supabase（`--remote`）、改 GitHub 設定、發 PR 留言等對外動作，先問 Ella。例外：github-issue-loop 照 `.claude/github-issue-loop.md` 自動發審查 comment、重新送審說明與 loop 的回報，不用先問
 - 不在 commit、PR、留言加 AI 工具署名
+
+## 自動開發
+
+github-issue-loop 在 Ella 的筆電上自動處理「Phase 1 · MVP」的「待處理」issue；設定在 `.claude/github-issue-loop.md`，啟動與停止見 `README.md`〈自動開發〉。規格、實作、測試、審查由不同的 agent 處理（`.claude/agents/`），指揮的工作階段不改程式、不按合併。
+
+- **合併邊界**：審查 ✅、必要檢查全過，而且不符合下面任一條時，由 GitHub 自動合併；符合的貼「待合併」等 Ella 合併（設定在 `.github/workflows/merge-gate.yml`，試跑期間自動合併關閉、一律等 Ella）
+  - A 改到資料庫：`supabase/migrations/**`、`supabase/functions/**`（合併只部署前端，資料庫要另外 `db push --remote`）
+  - B 改到設定與規則：`.github/`、`.claude/`、`CLAUDE.md`、`package.json`、`package-lock.json`、`vite.config.ts`
+  - C 改到設計：`src/index.css`，或 issue、PR 有「需設計確認」
+  - D issue 或 PR 曾經貼過「需協助」
+  - E 新增＋刪除超過 400 行（不算 `**/*.test.*`、`e2e/`、`docs/`）
+  - F Epic 的第一張
+- **不自己補設計**：原型沒畫到的畫面或狀態、要新顏色或新樣式時標「需設計確認」；規格不清、驗收測試和 issue 對不上時切「需協助」，都寫明要 Ella 決定什麼
+- **驗收測試**：放 `e2e/acceptance/`（受保護路徑），由規格 agent 寫、Ella 確認；PR 改到時「受保護路徑」檢查會失敗，Ella 看過後在網頁貼「已確認受保護路徑」
+- 需要 Ella 處理的 issue 與 PR 都在看板的「待人工處理」欄
