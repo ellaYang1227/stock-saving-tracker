@@ -28,6 +28,17 @@ jobs:
       - run: npm run lint:css
       # 含 TypeScript 型別檢查（tsc -b）
       - run: npm run build
+      # 邏輯與元件測試（Vitest）
+      - run: npm test
+      # 畫面與操作測試（Playwright，390、360、1280 三種寬度，跑在建置後的檔案）
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
       # 排程程式（Edge Function）的單元測試與型別檢查
       - uses: denoland/setup-deno@v2
         with:
