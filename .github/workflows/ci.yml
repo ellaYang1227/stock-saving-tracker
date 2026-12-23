@@ -1,4 +1,4 @@
-# PR 與推送到 main 時的自動檢查；main 的分支保護要求這兩個工作都通過才能合併
+# PR 與推送到 main 時的自動檢查；main 的分支保護要求「lint 與建置」「資料庫權限測試」通過才能合併（「驗收測試」要不要列為必要檢查另外決定）
 name: ci
 
 on:
@@ -30,9 +30,11 @@ jobs:
       - run: npm run build
       # 邏輯與元件測試（Vitest）
       - run: npm test
-      # 畫面與操作測試（Playwright，390、360、1280 三種寬度，跑在建置後的檔案）
+      # 畫面與操作測試（Playwright，390、360、1280 三種寬度，跑在建置後的檔案）；驗收測試由下面的「驗收測試」工作跑
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+        env:
+          E2E_SKIP_ACCEPTANCE: '1'
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -45,6 +47,51 @@ jobs:
           deno-version: v2.x
       - run: deno test --allow-read supabase/functions
       - run: deno check supabase/functions/*/index.ts
+
+  acceptance:
+    name: 驗收測試
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+      # 只跑已完成的卡：e2e/acceptance/issue-<編號>.spec.ts 對應的 issue 已關閉，或是這個 PR「Closes」的那張
+      # 還沒做的卡的驗收測試先合併進 main 也不會擋別的 PR
+      - name: 挑出要跑的驗收測試
+        id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          closes=$(printf '%s' "$PR_BODY" | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | sort -u | tr '\n' ' ' || true)
+          files=""
+          for f in e2e/acceptance/issue-*.spec.ts; do
+            [ -e "$f" ] || continue
+            n=$(basename "$f" .spec.ts); n=${n#issue-}
+            state=$(gh api "repos/$REPO/issues/$n" --jq .state)
+            if [ "$state" = closed ] || [[ " $closes " == *" $n "* ]]; then files="$files $f"; fi
+          done
+          echo "要跑：${files:-（沒有）}"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        if: steps.pick.outputs.files != ''
+        with:
+          node-version: 24
+          cache: npm
+      - if: steps.pick.outputs.files != ''
+        run: npm ci
+      - if: steps.pick.outputs.files != ''
+        run: npx playwright install --with-deps chromium
+      - if: steps.pick.outputs.files != ''
+        run: npx playwright test ${{ steps.pick.outputs.files }}
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: acceptance-report
+          path: playwright-report/
+          retention-days: 7
 
   db-test:
     name: 資料庫權限測試
