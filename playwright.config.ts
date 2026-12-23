@@ -7,7 +7,7 @@ const PORT = 4174
 // 範例畫面（/dev/components）只在開發模式註冊、建置後的檔案沒有，用到它的驗收測試改連這個開發伺服器（test.use({ baseURL: DEV_URL })）
 export const DEV_URL = 'http://localhost:4175'
 // 只跑共用的畫面測試、不跑驗收測試：CI「lint 與建置」用（驗收測試由「驗收測試」工作只跑已完成的卡）
-const skipAcceptance = Boolean(process.env.E2E_SKIP_ACCEPTANCE)
+const skipAcceptance = process.env.E2E_SKIP_ACCEPTANCE === '1'
 
 export default defineConfig({
   testDir: 'e2e',

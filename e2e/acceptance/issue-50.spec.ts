@@ -98,7 +98,10 @@ async function countOutsideDialog(page: Page, text: string) {
   )
 }
 
-/** 文字顏色和視窗底色的對比（半透明的顏色疊在視窗底色上算） */
+/**
+ * 文字顏色和它實際的底色的對比：從視窗底色開始，往下把視窗到文字之間每一層的底色疊上去
+ * （background-color，加上 background-image 漸層的第一個顏色，例如提示卡「bg-bg 上疊 surface-card」的寫法），再疊上半透明的文字顏色
+ */
 async function contrastOnSheet(text: Locator) {
   return text.evaluate((node) => {
     const canvas = document.createElement('canvas')
@@ -106,28 +109,41 @@ async function contrastOnSheet(text: Locator) {
     canvas.height = 1
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) throw new Error('canvas 不能用')
-    const rgba = (color: string) => {
+    type Rgba = readonly [number, number, number, number]
+    const rgba = (color: string): Rgba => {
       ctx.clearRect(0, 0, 1, 1)
       ctx.fillStyle = color
       ctx.fillRect(0, 0, 1, 1)
       const [r, g, b, a] = ctx.getImageData(0, 0, 1, 1).data
-      return [r, g, b, a / 255] as const
+      return [r, g, b, a / 255]
     }
+    const over = ([fr, fg, fb, fa]: Rgba, [br, bg, bb]: Rgba): Rgba => [
+      fr * fa + br * (1 - fa),
+      fg * fa + bg * (1 - fa),
+      fb * fa + bb * (1 - fa),
+      1,
+    ]
     const dialog = (node as HTMLElement).closest('dialog')
     if (!dialog) throw new Error('不在視窗裡')
-    const [br, bgG, bb] = rgba(getComputedStyle(dialog).backgroundColor)
-    const [fr, fg, fb, fa] = rgba(getComputedStyle(node as HTMLElement).color)
-    const mix = (f: number, b: number) => f * fa + b * (1 - fa)
-    const luminance = (r: number, g: number, b: number) => {
+    const layers: HTMLElement[] = []
+    for (let el = node as HTMLElement; el !== dialog; el = el.parentElement as HTMLElement) layers.unshift(el)
+    let back = over(rgba(getComputedStyle(dialog).backgroundColor), [255, 255, 255, 1])
+    for (const el of layers) {
+      const style = getComputedStyle(el)
+      back = over(rgba(style.backgroundColor), back)
+      const gradient = /gradient\((?:[^()]|\([^()]*\))*?(rgba?\([^()]*\)|oklch\([^()]*\)|#[0-9a-f]{3,8})/i.exec(style.backgroundImage)
+      if (gradient) back = over(rgba(gradient[1]), back)
+    }
+    const fore = over(rgba(getComputedStyle(node as HTMLElement).color), back)
+    const luminance = ([r, g, b]: Rgba) => {
       const channel = (c: number) => {
-        const s = c / 255
-        return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4
+        const v = c / 255
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4
       }
       return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b)
     }
-    const fore = luminance(mix(fr, br), mix(fg, bgG), mix(fb, bb))
-    const back = luminance(br, bgG, bb)
-    return (Math.max(fore, back) + 0.05) / (Math.min(fore, back) + 0.05)
+    const [lf, lb] = [luminance(fore), luminance(back)]
+    return (Math.max(lf, lb) + 0.05) / (Math.min(lf, lb) + 0.05)
   })
 }
 

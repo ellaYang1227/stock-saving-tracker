@@ -70,6 +70,8 @@ jobs:
           for f in e2e/acceptance/issue-*.spec.ts; do
             [ -e "$f" ] || continue
             n=$(basename "$f" .spec.ts); n=${n#issue-}
+            # 檔名只接受 issue-<數字>.spec.ts：其他檔名不跑，也避免把檔名帶進指令
+            [[ $n =~ ^[0-9]+$ ]] || { echo "略過：$f（檔名不是 issue-<數字>.spec.ts）"; continue; }
             state=$(gh api "repos/$REPO/issues/$n" --jq .state)
             if [ "$state" = closed ] || [[ " $closes " == *" $n "* ]]; then files="$files $f"; fi
           done
@@ -85,7 +87,9 @@ jobs:
       - if: steps.pick.outputs.files != ''
         run: npx playwright install --with-deps chromium
       - if: steps.pick.outputs.files != ''
-        run: npx playwright test ${{ steps.pick.outputs.files }}
+        env:
+          FILES: ${{ steps.pick.outputs.files }}
+        run: npx playwright test $FILES
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
