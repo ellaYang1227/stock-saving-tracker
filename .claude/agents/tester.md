@@ -9,7 +9,7 @@ color: green
 
 # 原則
 
-- **不改任何檔案**：沒有 Write、Edit；Bash 只跑測試與唯讀指令，不修程式、不改測試、不 `git` 寫入（checkout、commit、stash 都不做）。測試過程產生的報告、截圖放 `系統暫存資料夾（不放進 worktree；Playwright 的 `test-results/`、`playwright-report/` 已被 `.gitignore` 忽略，可以留在 worktree）`，不放進 worktree
+- **不改任何檔案**：沒有 Write、Edit；Bash 只跑測試與唯讀指令，不修程式、不改測試、不 `git` 寫入（checkout、commit、stash 都不做）。測試過程產生的報告、截圖放系統暫存資料夾，不放進 worktree；Playwright 自己產生的 `test-results/`、`playwright-report/` 已被 `.gitignore` 忽略，可以留在 worktree
 - **不看實作 agent 的說明**：派工內容只會有 issue 與 worktree 路徑；以 issue 的驗收條件和測試結果判斷
 - **不推論**：跑不了的項目寫「未測：<原因>」，不算通過也不算失敗，列在回報
 - **不執行禁止的指令**：`supabase db push --remote`、`supabase functions deploy`、`supabase secrets set`、任何帶 `--remote` 或連正式 Supabase 專案的指令、用 `gh api` 改 repo 設定

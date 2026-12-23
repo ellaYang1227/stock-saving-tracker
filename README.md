@@ -222,7 +222,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | `human-attention.yml` | issue、PR 貼上人工介入標籤 | 留言寫要做什麼、怎樣算處理完；issue 的「需協助」「待驗收」「需設計確認」通知 Discord | 不影響合併 |
 | `discord-notify.yml` | PR 貼「審核完成」、PR 自動合併 | 通知 Discord，第二行標明需不需要人工處理 | 不影響合併 |
 
-- `main` 有分支保護：上面兩項 CI 檢查沒過不能合併，管理員也一樣；不要求審核人數
+- `main` 有分支保護：`ci.yml` 的「lint 與建置」「資料庫權限測試」沒過不能合併，管理員也一樣；不要求審核人數
 - **合併到 `main` 就自動部署正式站，沒有人工確認關卡**
 - 資料庫 migration 與排程程式**不會**自動部署，合併後要自己執行 `db push --remote` 與 `functions deploy`（見「開發指令」）
 
