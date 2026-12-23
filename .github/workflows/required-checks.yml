@@ -5,7 +5,7 @@
 #     PR 有「審核完成」、沒有「待確認追蹤」才成功
 #   兩個都在 PR 的每個事件（開啟、新 commit、標籤變動、審查 comment）重算，標在 PR 目前的 head
 #   受保護路徑失敗時：貼「待合併」並留言列出檔案（每個 head 一次）；使用者看過後在網頁貼「已確認受保護路徑」就放行，
-#     PR 有新 commit 時自動拿掉這個標籤（確認的是舊內容）。loop 不貼這個標籤（切標籤腳本不接受）
+#     PR 有新 commit 或重新開啟時自動拿掉這個標籤（確認的是舊內容）。loop 不貼這個標籤（切標籤腳本不接受）
 # 分支保護的必要檢查來源選「GitHub Actions」，不要選 Any source
 # 用 pull_request_target：跑的是目標分支上已合併的這份檔案，PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
 # issue_comment 事件只用預設分支上的 workflow：起始分支不是預設分支時，這個檔兩邊都要有
@@ -75,7 +75,8 @@ jobs:
   checks:
     name: 計算受保護路徑與審查通過
     needs: label-sync
-    # label-sync 被略過（其他事件）或失敗時照樣執行：失敗時標籤沒拿掉，但沒有目前 commit 的確認標記就不會放行
+    # label-sync 被略過（其他事件）或失敗時照樣執行。失敗時標籤沒拿掉：有新 commit 時確認標記對不上目前的 commit，不會放行；
+    # 重新開啟、沒有新 commit 時仍會放行同一個（已確認過的）commit
     if: always() && (github.event_name == 'pull_request_target' || github.event.issue.pull_request)
     # 同一個 PR 一次算一個；排隊中的會被更新的事件取代（後面那次讀的是最新狀態，結果一樣）
     concurrency:
@@ -139,12 +140,18 @@ jobs:
                   else:
                       out += re.escape(glob[i]); i += 1
               return re.compile(out + "$")
-          pats = [to_re(g) for g in os.environ["PROTECTED_PATHS"].splitlines() if g.strip()]
+          EXISTING = "既有："
+          # 半形冒號也當成「既有：」，免得寫錯時保護無聲失效
+          lines = [re.sub(r"^既有\s*[:：]\s*", EXISTING, g.strip()) for g in os.environ["PROTECTED_PATHS"].splitlines() if g.strip()]
+          pats = [to_re(g) for g in lines if not g.startswith(EXISTING)]
+          existing_pats = [to_re(g[len(EXISTING):]) for g in lines if g.startswith(EXISTING)]
           files = [f for page in json.load(open("files.json", encoding="utf-8")) for f in page]
           bad = []
           for f in files:
               names = [f["filename"]] + ([f["previous_filename"]] if f.get("previous_filename") else [])
-              if any(p.match(n) for p in pats for n in names):
+              # 既有：新增的檔案（added）不算；改名時看原本的路徑
+              old_names = [] if f.get("status") == "added" else ([f["previous_filename"]] if f.get("previous_filename") else [f["filename"]])
+              if any(p.match(n) for p in pats for n in names) or any(p.match(n) for p in existing_pats for n in old_names):
                   bad.append(f"改到受保護路徑：{f['filename']}")
               for line in (f.get("patch") or "").splitlines():
                   if line.startswith("+") and not line.startswith("+++") and re.search(r"\.(skip|only)\s*\(", line):
