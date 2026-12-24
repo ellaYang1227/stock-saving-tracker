@@ -61,7 +61,7 @@
 - 補記 2026-12-15 確認的介面規則：錯誤訊息句尾不加「。」、外框按鈕只有文字不加圖示、清單標籤文字垂直置中並和下一行保留間距、清單列用版型 B、沒扣二代健保顯示「未達門檻」、總覽持股標題列（「共 N …」與排序、含息／不含息兩顆外框按鈕）、依券商／類型用版型 ④、集中度提示用 C。細節記在 docs/design/ui-rules.md。
 - 每日檢查（issue #29）：做成獨立的 Edge Function `daily-check`；每週一另發過去 7 天的摘要，全部成功也發；通知內容條列，一項一列，成功 ✅、失敗 ❌。
 - 規格引用與 issue 檔：功能卡的規格以 GitHub issue 為準；程式與文件引用規格時寫 issue 連結，不寫 `docs/issue/` 的本機路徑（已套用的 migration 不回頭改）。GitHub issue 結案時才把 issue 檔（含 `issue-us-*` 功能卡）移到 `docs/issue/archive/`。PR 合併後，在 GitHub 與本機 md 兩邊勾選已驗證的驗收條件，屬於合併流程、不另外問；沒驗證的註明原因與預計確認時間。
-- 待驗收標籤：issue 結案時還有沒驗證的驗收條件，加上「待驗收」（issue 照樣關閉），篩選 `label:待驗收` 就看得到還沒驗完的；之後補勾時最後一條勾完就拿掉。PR 合併後也要更新 PR 描述的〈測試方式〉，做完的打勾。沒驗證的驗收條件與沒做的測試，都要註明原因，以及預計確認的時間或觸發條件。
+- 待驗收標籤：issue 結案時還有沒驗證的驗收條件，加上「待驗收」（issue 照樣關閉），篩選 `label:待驗收` 就看得到還沒驗完的；之後補勾時最後一條勾完就移除。PR 合併後也要更新 PR 描述的〈測試方式〉，做完的打勾。沒驗證的驗收條件與沒做的測試，都要註明原因，以及預計確認的時間或觸發條件。
 - CLAUDE.md 的合併後流程（規格引用寫 issue 連結、補勾驗收條件與測試方式、待驗收標籤）已搬進 github-workflow 0.5.0，CLAUDE.md 改成指向 github-workflow 的對應段落，「結案時歸檔」也一起改照 github-workflow；「已套用的 migration 不回頭改」移到資料庫段。規格引用的寫法：repo 裡的檔案（含 `docs/issue/` 的 md）寫完整網址加〈標題〉，GitHub 上的 issue、PR、留言寫 `#7`。
 - 表單送出中：整個表單停用，欄位與按鈕都不能操作；停用時淡化、不變灰（維持原本顏色），焦點留在送出按鈕。適用所有新增、編輯表單，做在 US-1.4 的共用表單元件。
 
@@ -144,3 +144,7 @@
 - 驗收測試：CI「lint 與建置」不跑 `e2e/acceptance/`，另外的「驗收測試」工作只跑已關閉 issue 與本 PR「Closes」那張的驗收測試；用到範例畫面的驗收測試連開發伺服器（port 4175）（Ella，2026-12-23）。
 - 「驗收測試」列為 `main` 的必要檢查（Ella，2026-12-24）。
 - 規範、範本、標籤、看板、workflow 的修改都要同步更新到 ellayang-claude-toolkit，還沒更新的在那裡開 issue 追蹤（Ella，2026-12-24）。
+- 標籤的用詞統一寫「新增」「移除」，不寫「貼上」「拿掉」，和 GitHub 上的操作一樣；規則在 github-workflow 0.9.2 的 `references/status-labels.md`〈標籤的用詞〉（Ella，2026-12-24）。
+- 看板：標籤一變動就由 GitHub Actions 同步（Secret `PROJECT_TOKEN`）；沒有相關 issue 的 PR 有人工介入標籤時，PR 自己放「待人工處理」；卡片的「人工處理原因」寫出是哪一張的哪個標籤。規則在 github-workflow 0.10.0 的 `references/status-labels.md`〈看板自動同步〉（Ella，2026-12-24）。
+- 合併：Ella 在 PR 新增「已確認受保護路徑」標籤就是同意合併，一律自動合併（自動合併關閉時也是）；先留言並通知 Discord，倒數 3 分鐘，這段時間移除標籤就取消（Ella，2026-12-24）。
+- 看板、issue、PR、Discord 的文字都要寫清楚發生什麼事、下一步做什麼；兩項以上用條列；Discord 只寫結論，細節留在 issue、PR，不顯示 GitHub 預覽圖。原則與版型在 github-workflow 0.11.0 的 `references/messages.md`（Ella，2026-12-24）。

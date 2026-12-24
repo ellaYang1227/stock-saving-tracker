@@ -1,16 +1,21 @@
 # github-workflow：合併閘門（github-issue-loop〈GitHub 把關合併〉）
 # 放在專案的 .github/workflows/merge-gate.yml，搭配 required-checks.yml（兩個必要檢查加進分支保護）與
 # repo 設定的「Allow auto-merge」。agent 不按合併：這裡決定要不要開 GitHub 的自動合併，合併由 GitHub 在必要檢查全過時執行
-#   - PR 貼上「審核完成」、拿掉「待確認追蹤」時：最新審查是目前的 head、結論 ✅、沒有「待確認追蹤」才判斷
+#   - PR 新增「審核完成」、移除「待確認追蹤」時：最新審查是目前的 head、結論 ✅、沒有「待確認追蹤」才判斷
 #     不符合任何排除條件 → 開自動合併（gh pr merge --auto --merge）
-#     符合任一條 → 貼「待合併」、不開自動合併、留言寫原因，等使用者合併
-#   - PR 有新 commit：先關掉自動合併（新的 head 還沒審），重新審查貼上「審核完成」後再判斷
-#   - PR 合併或關閉：拿掉「待合併」
-#   - 「自動合併」設定是關閉時也要放這個檔：一律貼「待合併」，等人合併的 PR 才會進看板「待人工處理」
+#     符合任一條 → 新增「待合併」、不開自動合併、留言寫原因，等使用者決定
+#   - 使用者在 PR 新增「已確認受保護路徑」標籤，就是同意合併：不管被攔的原因是什麼（「自動合併」是關閉也一樣），都會自動合併。
+#     先留言並發 Discord，等 CANCEL_MINUTES 分鐘才動手；這段時間移除標籤就取消。時間到重新確認一次，必要檢查還沒全過時開 GitHub 自動合併繼續等
+#     審查 ✅、必要檢查全過、沒有衝突、沒有「待確認追蹤」仍然都要符合；標籤只對新增時的 commit 有效，新增的人要有寫入權限；
+#     合併前隨時可以移除標籤取消，回到「待合併」
+#   - 合併後還要人做的事（AFTER_MERGE）：開自動合併或合併時留言提醒，有設 DISCORD_WEBHOOK_URL 時也發 Discord
+#   - PR 有新 commit：先關掉自動合併（新的 head 還沒審），重新審查新增「審核完成」後再判斷
+#   - PR 合併或關閉：移除「待合併」
+#   - 「自動合併」設定是關閉時也要放這個檔：一律新增「待合併」，等人合併的 PR 才會進看板「待人工處理」
 # 用 pull_request_target：跑的是目標分支上已合併的這份檔案，PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
 # 注意：用 GITHUB_TOKEN 開的自動合併，合併後不會觸發其他 workflow（GitHub 的限制：GITHUB_TOKEN 造成的事件不再觸發 workflow），
 #   Discord「已自動合併」、合併到目標分支後的 CI 都不會跑，PR 寫的 Closes issue 也不會自動關閉（loop 的〈合併後收尾〉會關）。要它們照常跑，建 fine-grained token（這個 repo 的 Contents、
-#   Pull requests 讀寫）存成 repo Secret MERGE_TOKEN；沒設時用 GITHUB_TOKEN
+#   Pull requests、Workflows 讀寫）存成 repo Secret MERGE_TOKEN；沒設時用 GITHUB_TOKEN
 name: merge-gate
 
 on:
@@ -23,12 +28,14 @@ permissions:
   pull-requests: write
 
 concurrency:
+  # 倒數時會佔用幾分鐘。預設只留一個排隊中的執行，新的會取代舊的，使用者的取消或同意就不見了；queue: max 讓每一次都依序執行
   group: merge-gate-${{ github.event.pull_request.number }}
   cancel-in-progress: false
+  queue: max
 
 env:
   # ===== 專案設定（排除條件；符合任一條就不自動合併）=====
-  # 自動合併：GitHub 把關（照排除條件判斷）或 關閉（一律貼「待合併」）；和 .claude/github-issue-loop.md 的「自動合併」相同
+  # 自動合併：GitHub 把關（照排除條件判斷）或 關閉（一律新增「待合併」）；和 .claude/github-issue-loop.md 的「自動合併」相同
   # 試跑期間關閉，Ella 看過 3～5 個 PR 再改「GitHub 把關」（https://github.com/ellaYang1227/stock-saving-tracker/issues/53〈已確認〉）
   AUTO_MERGE: 關閉
   # 路徑：一行一個 glob（** 跨資料夾、* 不跨；結尾 / 代表整個資料夾）
@@ -46,7 +53,7 @@ env:
   # 標籤：PR 或它處理的 issue 有其中一個（一行一個）
   EXCLUDE_LABELS: |
     需設計確認
-  # 曾需協助：issue 或 PR 曾經貼過「需協助」（true／false）
+  # 曾需協助：issue 或 PR 曾經新增過「需協助」（true／false）
   EXCLUDE_IF_HELP: "true"
   # 行數上限：新增＋刪除行數（扣掉 LINES_IGNORE）超過就排除；0 代表不檢查
   MAX_LINES: "400"
@@ -56,6 +63,13 @@ env:
     docs/
   # Epic 第一張：issue 的父 issue（Epic）底下還沒有已合併的 PR（true／false；沒有父 issue 時不檢查）
   EXCLUDE_EPIC_FIRST: "true"
+  # 使用者新增「已確認受保護路徑」後，等幾分鐘才合併（這段時間移除標籤就取消；0 代表不等）
+  CANCEL_MINUTES: "3"
+  # 合併後還要人做的事：一行一個「路徑 glob => 要做什麼」，PR 改到時提醒；沒有就留空
+  # 例如 supabase/migrations/ => 更新正式資料庫（合併只部署前端）
+  AFTER_MERGE: |
+    supabase/migrations/ => 執行 `npx supabase db push --remote` 更新正式資料庫（合併只部署前端）
+    supabase/functions/ => 執行 `npx supabase functions deploy <名稱> --no-verify-jwt` 部署改到的排程程式（合併只部署前端）
   # ===== 設定到此 =====
 
 jobs:
@@ -63,6 +77,7 @@ jobs:
     if: >-
       github.event.action == 'synchronize' || github.event.action == 'reopened' || github.event.action == 'closed' ||
       (github.event.action == 'labeled' && github.event.label.name == '審核完成') ||
+      (contains(fromJSON('["labeled","unlabeled"]'), github.event.action) && github.event.label.name == '已確認受保護路徑') ||
       (github.event.action == 'unlabeled' && github.event.label.name == '待確認追蹤')
     runs-on: ubuntu-latest
     steps:
@@ -73,11 +88,22 @@ jobs:
           REPO: ${{ github.repository }}
           NUM: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
+          EVENT_LABEL: ${{ github.event.label.name }}
+          EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          MERGED: ${{ github.event.pull_request.merged }}
+          LINK: ${{ github.event.pull_request.html_url }}
+          PROJECT: ${{ vars.PROJECT_NAME }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           python3 - <<'PY'
-          import json, os, re, subprocess
+          import json, os, re, subprocess, time, urllib.request
+          from urllib.parse import quote
           REPO, NUM, ACTION = os.environ["REPO"], os.environ["NUM"], os.environ["ACTION"]
-          LABEL = {"name": "待合併", "color": "F5B7B1", "description": "審查通過，但符合合併閘門的排除條件，等使用者合併"}
+          OK_LABEL, EVENT_LABEL = "已確認受保護路徑", os.environ.get("EVENT_LABEL")
+          # 說明文字用：等幾分鐘才合併
+          MIN = float(os.environ.get("CANCEL_MINUTES") or 0)
+          WAIT = f"等 {MIN:g} 分鐘（這段時間移除標籤就取消）、" if MIN > 0 else ""
+          LABEL = {"name": "待合併", "color": "F5B7B1", "description": "審查通過，但符合合併閘門的排除條件，等使用者看過；新增「已確認受保護路徑」就會自動合併"}
 
           def gh(args, body=None, token=None, check=True):
               env = dict(os.environ)
@@ -91,7 +117,14 @@ jobs:
 
           def api(path, body=None, method=None, paginate=False):
               args = ["api", path] + (["-X", method] if method else []) + (["--paginate", "--slurp"] if paginate else [])
-              out = gh(args + (["--input", "-"] if body is not None else []), body).stdout
+              for wait in ((2, 5, 0) if body is None and method is None else (0,)):  # 只有讀取才重試
+                  r = gh(args + (["--input", "-"] if body is not None else []), body, check=False)
+                  if r.returncode == 0:
+                      break
+                  time.sleep(wait)
+              else:
+                  raise RuntimeError(r.stderr.strip() or r.stdout.strip())
+              out = r.stdout
               data = json.loads(out) if out.strip() else None
               return [x for page in data for x in page] if paginate else data
 
@@ -130,9 +163,13 @@ jobs:
               # 公開 repo 任何人都能留言、組織成員不一定有寫入權限：查實際權限，只認 admin、write（maintain 也回 write）
               login = (user or {}).get("login") or ""
               if login and login not in _writer:
-                  r = subprocess.run(["gh", "api", f"repos/{REPO}/collaborators/{login}/permission"], capture_output=True, text=True)
-                  if r.returncode != 0 and "HTTP 404" not in r.stderr:
-                      raise SystemExit(f"查不到 {login} 的權限，先不判斷：{r.stderr.strip()[:200]}")
+                  for wait in (2, 5, 0):
+                      r = gh(["api", f"repos/{REPO}/collaborators/{login}/permission"], check=False)
+                      if r.returncode == 0 or "HTTP 404" in r.stderr:
+                          break
+                      time.sleep(wait)
+                  else:
+                      raise RuntimeError(f"查不到 {login} 的權限，先不判斷：{r.stderr.strip()[:200]}")
                   _writer[login] = r.returncode == 0 and json.loads(r.stdout).get("permission") in ("admin", "write")
               return _writer.get(login, False)
 
@@ -140,49 +177,167 @@ jobs:
           labels = {l["name"] for l in pr.get("labels", [])}
           has_label = LABEL["name"] in labels
 
+          def after_merge(files):
+              # 合併後還要人做的事；files 是這個 PR 改到的檔案
+              todo = []
+              for x in lines("AFTER_MERGE"):
+                  glob, _, what = x.partition("=>")
+                  if what.strip() and any(to_re(glob).match(f["filename"]) for f in files):
+                      todo.append(what.strip())
+              return todo
+
+          AFTER_MARK = "<!-- github-workflow: merge-gate after-merge -->"
+
+          def remind(todo, comments, what):
+              # 每個 PR 只提醒一次
+              if not todo or any(AFTER_MARK in (c.get("body") or "") and (c.get("user") or {}).get("login") == "github-actions[bot]" for c in comments):
+                  return
+              late = "合併後" if what == "已開啟自動合併" else ""
+              human_comment([f"這個 PR {what}，合併後還有要人做的事"], [late + x for x in todo], "上面的事做完就可以，沒有標籤要移除", AFTER_MARK)
+              discord(True, what, [late + x for x in todo])
+
+          def bullets(rows):
+              return rows if len(rows) == 1 else [f"- {x}" for x in rows]
+
+          def because(text, rows):
+              # 原因只有一項時接在同一行
+              return [text + rows[0]] if len(rows) == 1 else [text, *bullets(rows)]
+
+          def human_comment(what, todo, done, *marks):
+              # 要人處理的留言：發生什麼事、下一步、什麼時候算完成（references/messages.md〈版型樣板〉）
+              comment("\n".join(["## 🙋 需要人工處理", "", "**發生什麼事**", *what, "", "**下一步**", *bullets(todo), "",
+                                 "**什麼時候算完成**", done, "", *marks]))
+
+          def notice(need, what, todo, ref, title, link):
+              # Discord 只寫結論與下一步，細節放在 issue、PR 的留言（references/messages.md〈版型樣板〉；三個 workflow 的這段要一樣）
+              source = os.environ["REPO"].split("/", 1)[1]
+              if os.environ.get("PROJECT"):
+                  source = f"{os.environ['PROJECT']}（{source}）"
+              head = "🙋 需要人工處理" if need else "✅ 不需人工處理"
+              rows = [f"**{source}**｜{head}", "", f"**{ref}　{title}**", what]
+              if len(todo) == 1:
+                  rows += ["", f"**下一步**：{todo[0]}"]
+              elif todo:
+                  rows += ["", "**下一步**", *[f"- {x}" for x in todo]]
+              # 網址用 < > 包起來，不顯示預覽圖
+              return "\n".join(rows + ["", f"<{link}>"])
+
+          def discord(need, what, todo):
+              if not os.environ.get("WEBHOOK"):
+                  return
+              text = notice(need, what, todo, f"PR #{NUM}", pr.get("title") or "", os.environ.get("LINK") or "")
+              req = urllib.request.Request(os.environ["WEBHOOK"], data=json.dumps({"content": text, "allowed_mentions": {"parse": []}}).encode(),
+                                           headers={"Content-Type": "application/json", "User-Agent": "github-workflow-merge-gate"})
+              try:
+                  urllib.request.urlopen(req, timeout=20).read()
+              except Exception as e:  # 通知失敗不影響合併；不印網址
+                  print(f"::warning::Discord 通知失敗：{type(e).__name__}")
+
+          def add_hold():
+              if gh(["api", f"repos/{REPO}/labels/{LABEL['name']}"], check=False).returncode != 0:
+                  api(f"repos/{REPO}/labels", LABEL, "POST")
+              api(f"repos/{REPO}/issues/{NUM}/labels", {"labels": [LABEL["name"]]}, "POST")
+
+          def disable_auto():
+              # 關不掉時不能當成已經取消：讀回確認，還開著就告訴使用者自己關
+              for wait in (2, 5, 0):
+                  gh(["pr", "merge", NUM, "--repo", REPO, "--disable-auto"], token=token, check=False)
+                  try:
+                      now = api(f"repos/{REPO}/pulls/{NUM}")
+                      if now.get("auto_merge") is None or now.get("state") == "closed":
+                          return
+                  except RuntimeError as e:  # 讀不回來就是還沒確認關掉，繼續試
+                      print(f"::warning::讀不到 PR 的狀態：{str(e)[:200]}")
+                  time.sleep(wait)
+              discord(True, "無法確認自動合併已經關掉", ["看 PR 頁面，還開著就按「Disable auto-merge」"])
+              human_comment(["要取消自動合併，但無法確認已經關掉。還開著的話，必要檢查全過就會合併"],
+                            ["不要合併的話，看這個 PR 頁面下方，還有「Disable auto-merge」就按下去"], "PR 頁面不再顯示自動合併已開啟",
+                            "<!-- github-workflow: merge-gate state=stuck -->")
+              raise SystemExit("無法確認自動合併已經關掉")
+
           if ACTION == "closed":
+              if os.environ.get("MERGED") == "true" and lines("AFTER_MERGE"):
+                  remind(after_merge(api(f"repos/{REPO}/pulls/{NUM}/files?per_page=100", paginate=True)),
+                         api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", paginate=True), "已合併")
               if has_label:
                   gh(["api", f"repos/{REPO}/issues/{NUM}/labels/{LABEL['name']}", "-X", "DELETE"], check=False)
-                  print("PR 已關閉，拿掉「待合併」")
+                  print("PR 已關閉，移除「待合併」")
+              raise SystemExit(0)
+
+          if pr.get("state") == "closed":  # 排隊時 PR 已經合併或關閉
+              print("PR 已經合併或關閉，不判斷")
               raise SystemExit(0)
 
           # 放在讀留言、查權限之前：後面的步驟失敗時，自動合併也已經關掉
           auto_on = pr.get("auto_merge") is not None
           token = os.environ.get("MERGE_TOKEN") or os.environ["GH_TOKEN"]
-          if ACTION == "synchronize" and auto_on:
-              gh(["pr", "merge", NUM, "--repo", REPO, "--disable-auto"], token=token, check=False)
+          revoked = ACTION == "unlabeled" and EVENT_LABEL == OK_LABEL  # 使用者移除標籤＝取消同意
+          if (ACTION == "synchronize" or revoked) and auto_on:
+              disable_auto()
               auto_on = False
-              print("有新 commit，先關掉自動合併，等重新審查")
+              print("使用者移除標籤，關掉自動合併" if revoked else "有新 commit，先關掉自動合併，等重新審查")
+          if revoked and OK_LABEL in labels:
+              # 排隊時使用者又新增了標籤：由那次新增重新倒數
+              print("標籤移除後又新增，由新的那次處理")
+              raise SystemExit(0)
 
           # 只在審查通過的 PR 上判斷（「審查通過」必要檢查的同一套條件）
-          comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", paginate=True)
-          # 只認有寫入權限的人發的審查
-          reviews = [c for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")
-                     and can_write(c.get("user"))]
-          ok = False
-          if reviews and "審核完成" in labels and "待確認追蹤" not in labels:
+          def review_ok(pr, labels, comments):
+              # 只認有寫入權限的人發的審查
+              reviews = [c for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")
+                         and can_write(c.get("user"))]
+              if not reviews or "審核完成" not in labels or "待確認追蹤" in labels:
+                  return False
               body = reviews[-1]["body"].replace("\r", "")
               head = re.search(r"<!-- git-mr-review: base=\S+ head=([0-9a-f]+) -->", body)
               concl = re.search(r"^## 審核結論\s*\n+(.+)$", body, flags=re.M)
-              ok = bool(head and head.group(1) == pr["head"]["sha"] and concl and concl.group(1).replace("**", "").strip().startswith("✅"))
+              return bool(head and head.group(1) == pr["head"]["sha"] and concl and concl.group(1).replace("**", "").strip().startswith("✅"))
+
+          comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", paginate=True)
+          ok = review_ok(pr, labels, comments)
           if not ok:
               print("還不是審查通過的 PR（✅、目前的 head、沒有待確認追蹤），不判斷")
               raise SystemExit(0)
 
+          # 使用者新增了「已確認受保護路徑」＝同意合併這個 commit。重新開啟、有新 commit 時標籤會被 required-checks 移除，這裡不等它、直接不算
+          def last_add():
+              # 最近一次新增這個標籤的事件
+              adds = [e for e in api(f"repos/{REPO}/issues/{NUM}/events?per_page=100", paginate=True)
+                      if e.get("event") == "labeled" and (e.get("label") or {}).get("name") == OK_LABEL]
+              return adds[-1] if adds else {}
+
+          def approved():
+              # 同意時回傳那次新增標籤的事件編號，不算數時回傳 None
+              if OK_LABEL not in labels or ACTION in ("synchronize", "reopened"):
+                  return None
+              head_sha = pr["head"]["sha"]
+              if ACTION == "labeled" and EVENT_LABEL == OK_LABEL:
+                  if os.environ.get("EVENT_HEAD") != head_sha:
+                      return None
+              elif not any(f"<!-- github-workflow: pathok head={head_sha} -->" in (c.get("body") or "")
+                           and (c.get("user") or {}).get("login") == "github-actions[bot]" for c in comments):
+                  return None
+              add = last_add()
+              return add.get("id") if can_write(add.get("actor")) else None
+
+          agreed = approved()
+
           # 排除條件
           reasons = []
+          if revoked:
+              reasons.append("使用者移除了「已確認受保護路徑」")
           if os.environ.get("AUTO_MERGE", "").strip() == "關閉":
               reasons.append("設定的「自動合併」是關閉")
           files = api(f"repos/{REPO}/pulls/{NUM}/files?per_page=100", paginate=True)
           pats = [(g, to_re(g)) for g in lines("EXCLUDE_PATHS")]
           hit = sorted({g for f in files for g, p in pats if p.match(f["filename"]) or (f.get("previous_filename") and p.match(f["previous_filename"]))})
-          if "已確認受保護路徑" in labels:
-              reasons.append("改到受保護路徑（已由使用者確認，由使用者合併）")
-          else:
+          if not agreed:
               st = gh(["api", f"repos/{REPO}/commits/{pr['head']['sha']}/status"], check=False)
-              # 只有明確查到 success 才算沒改到；查不到、沒有這個結果（執行失敗、被略過或取消）、失敗都由使用者合併
+              # 只有明確查到 success 才算沒改到；查不到、沒有這個結果（執行失敗、被略過或取消）、失敗都要使用者看過。
+              # 「使用者已確認」的 success 是之前的同意留下的（例如重新開啟、移除標籤後還沒重算），現在沒有有效的同意，不能採信
               statuses = json.loads(st.stdout or "{}").get("statuses", []) if st.returncode == 0 else []
-              if not any(x.get("context") == "受保護路徑" and x.get("state") == "success" for x in statuses):
+              if not any(x.get("context") == "受保護路徑" and x.get("state") == "success"
+                         and not (x.get("description") or "").startswith("使用者已確認") for x in statuses):
                   reasons.append("「受保護路徑」沒有通過（改到受保護路徑，或查不到結果），要使用者看過後合併")
           if hit:
               reasons.append("改到排除的路徑：" + "、".join(f"`{g}`" for g in hit))
@@ -231,57 +386,126 @@ jobs:
                   if not merged:
                       reasons.append(f"#{n} 是 Epic #{parent['number']} 的第一張")
 
+          waived = ""
+          if agreed:
+              waived = "使用者新增了「已確認受保護路徑」標籤，同意合併" + ("（原本要看過的原因：" + "；".join(reasons) + "）" if reasons else "")
+              reasons = []
+          todo = after_merge(files)
+
+          if agreed and auto_on:
+              print("已經開了自動合併，不重複處理")
+              raise SystemExit(0)
+
+          if agreed:
+              # 先說一聲再合併：這段時間移除標籤就取消
+              minutes = MIN
+              sha = pr["head"]["sha"]
+              if minutes > 0:
+                  comment("\n".join([f"## ⏳ {minutes:g} 分鐘後自動合併", "", "**發生什麼事**", waived, "", "**下一步**",
+                                     "- 不用做什麼。時間到會重新確認審查與衝突，必要檢查全過後自動合併",
+                                     "- 要取消：在 PR 右側的「Labels」移除「已確認受保護路徑」標籤",
+                                     *[f"- 合併後要做：{x}" for x in todo], "",
+                                     "<!-- github-workflow: merge-gate state=countdown -->"]))
+                  discord(False, f"{minutes:g} 分鐘後自動合併", ["要取消就移除「已確認受保護路徑」標籤"])
+              # by_user：使用者自己取消的，不用再通知；hold：要新增「待合併」才會進看板「待人工處理」（其他情況有別的標籤或重新審查接手）
+              end, stop, nxt, by_user, hold = time.monotonic() + minutes * 60, "", "", False, False
+              try:
+                  while True:
+                      pr = api(f"repos/{REPO}/pulls/{NUM}")
+                      labels = {l["name"] for l in pr.get("labels", [])}
+                      if pr.get("state") == "closed":
+                          print("等待時 PR 已經合併或關閉")
+                          raise SystemExit(0)
+                      if pr["head"]["sha"] != sha:
+                          stop, nxt = "有新的 commit", "重新審查，通過後再新增「已確認受保護路徑」標籤"
+                      elif OK_LABEL not in labels:
+                          stop, nxt, by_user = "「已確認受保護路徑」標籤已移除", "要合併時再新增這個標籤", True
+                      left = end - time.monotonic()
+                      if stop or left <= 0:
+                          break
+                      time.sleep(min(10, left))
+                  if not stop:
+                      comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", paginate=True)
+                      if last_add().get("id") != agreed:
+                          # 等待時移除又新增：那次新增會另外觸發，重新倒數
+                          print("標籤在等待時移除又新增，由新的那次重新倒數")
+                          raise SystemExit(0)
+                      if "待確認追蹤" in labels:
+                          stop, nxt = "有「待確認追蹤」標籤", "決定追蹤事項要不要開 issue，再移除「待確認追蹤」標籤，會重新倒數"
+                      elif not review_ok(pr, labels, comments):
+                          stop, nxt = "最新的審查不是 ✅，或審的不是目前的 commit", "重新審查，通過後會再判斷"
+                      elif pr.get("mergeable") is False:
+                          stop, nxt, hold = "和目標分支有衝突", "解決衝突並重新審查，再新增「已確認受保護路徑」標籤", True
+              except RuntimeError as e:
+                  print(f"::warning::讀不到 GitHub 的資料：{str(e)[:200]}")
+                  stop, nxt, hold = "讀不到 GitHub 的資料", "移除「已確認受保護路徑」標籤，再新增一次", True
+              if stop:
+                  if not by_user:
+                      discord(True, f"已取消自動合併：{stop}", [nxt])
+                  comment("\n".join(["## 已取消自動合併", "", "**發生什麼事**", stop, "", "**下一步**", nxt, "",
+                                     "<!-- github-workflow: merge-gate state=cancelled -->"]))
+                  if hold and LABEL["name"] not in labels:
+                      add_hold()
+                  print("已取消自動合併：" + stop)
+                  raise SystemExit(0)
+              has_label = LABEL["name"] in labels
+
           if reasons:
               if auto_on:
-                  gh(["pr", "merge", NUM, "--repo", REPO, "--disable-auto"], token=token, check=False)
-              if ok and not has_label:  # 還沒審查通過（新 commit 後）只關自動合併，審查通過時再貼
-                  if gh(["api", f"repos/{REPO}/labels/{LABEL['name']}"], check=False).returncode != 0:
-                      api(f"repos/{REPO}/labels", LABEL, "POST")
-                  api(f"repos/{REPO}/issues/{NUM}/labels", {"labels": [LABEL["name"]]}, "POST")
-                  comment("\n".join(["## 🙋 需要人工處理", "", "**待合併**",
-                                     "- 要做什麼：這個 PR 符合合併閘門的排除條件，GitHub 不會自動合併；看過後自己合併",
-                                     "- 原因：" + "；".join(reasons),
-                                     "- 解除條件：PR 合併或關閉時自動拿掉", "",
-                                     "<!-- github-workflow: human-attention labels=merge -->",
-                                     "<!-- github-workflow: merge-gate state=hold -->"]))
+                  disable_auto()
+              if ok and not has_label:  # 還沒審查通過（新 commit 後）只關自動合併，審查通過時再新增
+                  add_hold()
+                  human_comment(because("這個 PR 新增了「待合併」標籤，要你看過才能合併。原因：", reasons),
+                                [f"看過沒問題，就在 PR 右側的「Labels」新增「已確認受保護路徑」標籤，{WAIT}必要檢查全過後**自動合併**，不用再按合併", *[f"合併後要做：{x}" for x in todo]],
+                                "PR 合併或關閉後，「待合併」標籤會自動移除",
+                                "<!-- github-workflow: human-attention labels=merge -->", "<!-- github-workflow: merge-gate state=hold -->")
               print("待合併：" + "；".join(reasons))
           elif ok:
               sha = pr["head"]["sha"]
-              r = gh(["pr", "merge", NUM, "--repo", REPO, "--auto", "--merge", "--match-head-commit", sha], token=token, check=False)
-              err = r.stderr + r.stdout
-              if r.returncode != 0 and ("clean status" in err or "unstable status" in err):
-                  # clean：檢查全過；unstable：必要檢查全過，只是非必要的檢查還在跑或失敗。GitHub 都不接受開自動合併，直接合併
-                  # （head 仍是審查過的那個才合）。沒有分支保護時也會是這兩種，所以目標分支有「審查通過」必要檢查才合
-                  protection = api(f"repos/{REPO}/branches/{pr['base']['ref']}").get("protection") or {}
-                  required = (protection.get("required_status_checks") or {}).get("contexts") or []
+              # 先確認目標分支有「審查通過」必要檢查：沒有必要檢查時，gh pr merge --auto 不會等，會直接合併
+              try:
+                  protection = api(f"repos/{REPO}/branches/{quote(pr['base']['ref'], safe='')}").get("protection") or {}
+              except RuntimeError as e:
+                  print(f"::warning::讀不到目標分支的設定：{str(e)[:200]}")
+                  protection = None
+              required = ((protection or {}).get("required_status_checks") or {}).get("contexts") or []
+              if protection is None:
+                  r = subprocess.CompletedProcess([], 1, "", "讀不到目標分支的保護設定")
+              elif "審查通過" not in required:
+                  r = subprocess.CompletedProcess([], 1, "", f"目標分支 {pr['base']['ref']} 沒有把「審查通過」設成必要檢查")
               else:
-                  required = []
-              if "審查通過" in required:
-                  r = gh(["pr", "merge", NUM, "--repo", REPO, "--merge", "--match-head-commit", sha], token=token, check=False)
+                  r = gh(["pr", "merge", NUM, "--repo", REPO, "--auto", "--merge", "--match-head-commit", sha], token=token, check=False)
+                  err = r.stderr + r.stdout
+                  if r.returncode != 0 and ("clean status" in err or "unstable status" in err):
+                      # clean：檢查全過；unstable：必要檢查全過，只是非必要的檢查還在跑或失敗。GitHub 都不接受開自動合併，直接合併
+                      # （head 仍是審查過的那個才合）
+                      r = gh(["pr", "merge", NUM, "--repo", REPO, "--merge", "--match-head-commit", sha], token=token, check=False)
               merged_now = bool(api(f"repos/{REPO}/pulls/{NUM}").get("merged"))
               if merged_now:
                   if has_label:
                       gh(["api", f"repos/{REPO}/issues/{NUM}/labels/{LABEL['name']}", "-X", "DELETE"], check=False)
-                  comment("合併閘門：沒有符合排除條件，必要檢查已經全過，已由 GitHub 合併。\n\n"
+                  comment(f"## ✅ 已自動合併\n\n**發生什麼事**\n{waived or '審查通過，沒有要你看過的原因'}，必要檢查全過，已由 GitHub 合併\n\n**下一步**\n{'完成合併後要做的事（見下一則留言）' if todo else '不用做什麼'}\n\n"
                           "<!-- github-workflow: merge-gate state=auto -->")
+                  remind(todo, comments, "已自動合併")
                   print("已合併")
               elif r.returncode != 0:
                   print("::warning::開不了自動合併：" + (r.stderr.strip() or r.stdout.strip()))
-                  if not has_label:
-                      if gh(["api", f"repos/{REPO}/labels/{LABEL['name']}"], check=False).returncode != 0:
-                          api(f"repos/{REPO}/labels", LABEL, "POST")
-                      api(f"repos/{REPO}/issues/{NUM}/labels", {"labels": [LABEL["name"]]}, "POST")
-                      comment("\n".join(["## 🙋 需要人工處理", "", "**待合併**",
-                                         "- 要做什麼：開不了 GitHub 的自動合併；看過後自己合併",
-                                         "- 原因：" + ((r.stderr.strip() or r.stdout.strip())[:200] or "不明") + "（常見：repo 設定沒開「Allow auto-merge」、目標分支沒有必要檢查）",
-                                         "- 解除條件：PR 合併或關閉時自動拿掉", "",
-                                         "<!-- github-workflow: human-attention labels=merge -->",
-                                         "<!-- github-workflow: merge-gate state=hold -->"]))
+                  if not has_label or agreed:  # 使用者剛新增標籤同意合併時一定要留言，不然看不出為什麼沒合併
+                      if not has_label:
+                          add_hold()
+                      if agreed:  # 倒數時已經通知會自動合併，要更正
+                          discord(True, "開不了自動合併", ["看 PR 留言的原因，再自己合併"])
+                      human_comment(["開不了 GitHub 的自動合併。原因：" + ((r.stderr.strip() or r.stdout.strip())[:200] or "不明")],
+                                    ["看過沒問題，就在 PR 頁面自己合併",
+                                     "要以後能自動合併，檢查這幾項：repo 設定有沒有開「Allow auto-merge」、目標分支有沒有必要檢查、改到 .github/workflows/ 時 MERGE_TOKEN 有沒有 Workflows 權限"],
+                                    "PR 合併或關閉後，「待合併」標籤會自動移除",
+                                    "<!-- github-workflow: human-attention labels=merge -->", "<!-- github-workflow: merge-gate state=manual -->")
               else:
                   if has_label:
                       gh(["api", f"repos/{REPO}/issues/{NUM}/labels/{LABEL['name']}", "-X", "DELETE"], check=False)
                   if not auto_on:
-                      comment("合併閘門：沒有符合排除條件，已開啟 GitHub 自動合併，必要檢查全過時由 GitHub 合併。\n\n"
+                      comment(f"## ✅ 已開啟自動合併\n\n**發生什麼事**\n{waived or '審查通過，沒有要你看過的原因'}\n\n**下一步**\n不用做什麼，必要檢查全過後由 GitHub 合併\n\n"
                               "<!-- github-workflow: merge-gate state=auto -->")
+                  remind(todo, comments, "已開啟自動合併")
                   print("已開啟自動合併")
           PY
