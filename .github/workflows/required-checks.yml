@@ -142,6 +142,23 @@ jobs:
           confirmed = OK_LABEL in labels and any(
               ok_marker in (c.get("body") or "") and (c.get("user") or {}).get("login") == "github-actions[bot]" for c in comments)
 
+          def board_card(body):
+              # PR 有相關 issue 時，看板放的是 issue 的卡片，不是 PR 的，寫出來才找得到（四個 workflow 的這段要一樣）
+              # 沒有相關 issue、沒有 board-sync（沒用看板）、讀不到時回傳空字串，不影響留言與通知
+              repo = os.environ["REPO"]
+
+              def get(path):
+                  r = subprocess.run(["gh", "api", f"repos/{repo}/{path}"], capture_output=True, text=True)
+                  return json.loads(r.stdout or "null") if r.returncode == 0 else None
+
+              m = re.search(r"^##\s*相關 issue\s*$(.*?)(?=^##\s|\Z)", (body or "").replace("\r", ""), flags=re.M | re.S)
+              rows = [x for x in (m.group(1).splitlines() if m else []) if re.search(r"\b(Closes|Related to)\b", x, flags=re.I)]
+              found = re.findall(r"(?:(?<![\w/])#|https://github\.com/" + re.escape(repo) + r"/issues/)(\d+)", "\n".join(rows), flags=re.I)
+              nums = [n for n in dict.fromkeys(found) if "pull_request" not in (get(f"issues/{n}") or {"pull_request": 1})]
+              if not nums or get("contents/.github/board-sync/sync-project.py") is None:
+                  return ""
+              return "看板上是 " + "、".join(f"issue #{n}" for n in nums) + " 的卡片"
+
           def post(context, state, desc, url):
               # GitHub 的 status 說明不收 4 位元組的字元（例如 🔄），送了整筆會失敗，舊的結果會留著
               desc = "".join(c for c in desc if ord(c) <= 0xFFFF).strip()
@@ -199,9 +216,10 @@ jobs:
                   if HOLD["name"] not in labels:
                       subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/labels", "-X", "POST", "--input", "-"],
                                      input=json.dumps({"labels": [HOLD["name"]]}), text=True, capture_output=True)
+                  card = board_card(pr.get("body"))
                   text = "\n".join(["## 🙋 需要人工處理", "", "**發生什麼事**",
                                     *([f"這個 PR 新增了「待合併」標籤，要你看過才能合併。原因：{bad[0]}"] if len(bad) == 1 else
-                                      ["這個 PR 新增了「待合併」標籤，要你看過才能合併。原因：", *[f"- {b}" for b in bad[:30]]]), *([f"- 另外 {len(bad) - 30} 項"] if len(bad) > 30 else []), "",
+                                      ["這個 PR 新增了「待合併」標籤，要你看過才能合併。原因：", *[f"- {b}" for b in bad[:30]]]), *([f"- 另外 {len(bad) - 30} 項"] if len(bad) > 30 else []), *(["", card] if card else []), "",
                                     "**下一步**",
                                     "看過上面的檔案沒問題，就在 PR 右側的「Labels」新增「已確認受保護路徑」標籤。審查是 ✅、必要檢查全過後會先倒數幾分鐘（移除標籤就取消）再**自動合併**，不用再按合併。之後有新的 commit，這個標籤會自動移除，要重新確認", "",
                                     "**什麼時候算完成**", "PR 合併或關閉後，「待合併」標籤會自動移除", "",

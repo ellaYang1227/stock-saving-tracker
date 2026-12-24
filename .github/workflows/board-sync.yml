@@ -5,7 +5,7 @@
 #   - issue 的事件直接觸發；PR 的事件接在 required-checks、merge-gate、human-attention 執行完之後（workflow_run）：
 #     Actions 用 GITHUB_TOKEN 切的標籤不會觸發 labeled／unlabeled，這樣才接得到；也不會在 PR 上多一個 check
 #   - 下列情況不會馬上同步，下一次事件會補齊，也可以手動跑一次：
-#     只改 PR 描述的「相關 issue」；沒設 MERGE_TOKEN 時由 GitHub 自動合併的 PR；
+#     只改 PR 描述的「相關 issue」；由 GitHub 自動合併、而最後完成的檢查不在 merge-gate.yml 的 workflow_run 清單的 PR（沒設 MERGE_TOKEN 時）；
 #     沒有 required-checks、merge-gate 的專案，在網頁移除 PR 的標籤或關閉 PR
 #   - 需要 Secret PROJECT_TOKEN：GITHUB_TOKEN 改不了個人帳號的 Project。沒有設定時略過，在 Summary 提醒。
 #     設定步驟見 github-workflow 的 references/status-labels.md〈看板自動同步〉

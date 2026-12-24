@@ -148,3 +148,7 @@
 - 看板：標籤一變動就由 GitHub Actions 同步（Secret `PROJECT_TOKEN`）；沒有相關 issue 的 PR 有人工介入標籤時，PR 自己放「待人工處理」；卡片的「人工處理原因」寫出是哪一張的哪個標籤。規則在 github-workflow 0.10.0 的 `references/status-labels.md`〈看板自動同步〉（Ella，2026-12-24）。
 - 合併：Ella 在 PR 新增「已確認受保護路徑」標籤就是同意合併，一律自動合併（自動合併關閉時也是）；先留言並通知 Discord，倒數 3 分鐘，這段時間移除標籤就取消（Ella，2026-12-24）。
 - 看板、issue、PR、Discord 的文字都要寫清楚發生什麼事、下一步做什麼；兩項以上用條列；Discord 只寫結論，細節留在 issue、PR，不顯示 GitHub 預覽圖。原則與版型在 github-workflow 0.11.0 的 `references/messages.md`（Ella，2026-12-24）。
+- 自動合併後和自己按合併一樣，每次都跑 `main` 的 CI；所以每個專案都要設 `MERGE_TOKEN`，各建一組、不共用，命名 `MERGE_TOKEN-<repo 名稱>`。規則在 github-workflow 的 `references/repo-secrets.md`（Ella，2026-12-24）。
+- 自動合併後 Discord 要通知「已自動合併」，合併後自動刪除分支，受保護的分支不刪（Ella，2026-12-24）。
+- 審查留言不列沒有要修正的分類；確認過程只留在本機的完整版（Ella，2026-12-24）。
+- 看板維持一張卡片：PR 有相關 issue 時只放 issue 的卡片，「待合併」「待確認追蹤」的 PR 留言與 Discord 通知寫出「看板上是 issue #<編號> 的卡片」（Ella，2026-12-24）。
