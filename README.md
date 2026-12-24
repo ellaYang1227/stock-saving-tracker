@@ -206,6 +206,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | `project_url` | Supabase Vault | 正式專案網址，Cron 呼叫排程程式時讀取 |
 | `DISCORD_WEBHOOK_URL` | GitHub Secrets、Edge Function secrets | GitHub：排程失敗與 PR 狀態通知，沒設時不通知；Edge Function：每日檢查用，沒設時檢查回報失敗 |
 | `PROJECT_NAME` | GitHub Actions 變數；Edge Function secrets（選填） | Discord 通知第一行的專案名稱。GitHub 沒設時只寫 repo 名稱；每日檢查讀 Edge Function 那一處，沒設時用「存股小帳本」 |
+| `PROJECT_TOKEN` | GitHub Secrets | 標籤變動時同步 GitHub Project（看板）的卡片：classic token，只勾 `project`。沒設時略過，過期時 `board-sync` 會失敗、看板不會自動更新 |
 
 GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Function secrets 在 Supabase 網頁的 Edge Functions → Secrets；Vault 在 SQL Editor 用 `vault.create_secret` 建立。
 
@@ -222,6 +223,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | `merge-gate.yml` | PR 新增「審核完成」、移除「待確認追蹤」等 | 合併閘門：符合〈自動開發〉的合併邊界就新增「待合併」，否則開 GitHub 自動合併；目前自動合併關閉，一律新增「待合併」 | 不影響合併 |
 | `human-attention.yml` | issue、PR 新增人工介入標籤 | 留言寫要做什麼、怎樣算處理完；issue 的「需協助」「待驗收」「需設計確認」通知 Discord | 不影響合併 |
 | `discord-notify.yml` | PR 新增「審核完成」、PR 自動合併 | 通知 Discord，第二行標明需不需要人工處理 | 不影響合併 |
+| `board-sync.yml` | issue 開關或標籤變動、`required-checks` 等三個 workflow 執行完、手動 | 把看板卡片移到標籤對應的欄位；在「待人工處理」時寫出原因。程式在 `.github/board-sync/`，兩個檔原樣來自 github-workflow，不在這裡改 | 不影響合併；換新的 `PROJECT_TOKEN` 後手動跑一次 |
 
 - `main` 有分支保護：`ci.yml` 的「lint 與建置」「資料庫權限測試」「驗收測試」，與 `required-checks.yml` 的「受保護路徑」「審查通過」沒過不能合併，管理員也一樣；不要求審核人數
 - **合併到 `main` 就自動部署正式站，沒有人工確認關卡**

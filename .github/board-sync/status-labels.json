@@ -1,0 +1,196 @@
+{
+  "labels": [
+    {
+      "key": "todo",
+      "name": "待處理",
+      "color": "#E67E22",
+      "description": "issue 已建立，尚未開始處理",
+      "project": "待處理"
+    },
+    {
+      "key": "doing",
+      "name": "處理中",
+      "color": "#128294",
+      "description": "issue 已開分支，正在處理，還沒送出 PR",
+      "project": "進行中"
+    },
+    {
+      "key": "pending",
+      "name": "待審核",
+      "color": "#F0AD4E",
+      "description": "已送審，等待審查",
+      "project": "審核中"
+    },
+    {
+      "key": "reviewing",
+      "name": "審核中",
+      "color": "#337AB7",
+      "description": "審查進行中",
+      "project": "審核中"
+    },
+    {
+      "key": "rereviewing",
+      "name": "複審中",
+      "color": "#8E44AD",
+      "description": "初審完成，等待或正在由第二位審查者複審",
+      "project": "審核中"
+    },
+    {
+      "key": "reviewed",
+      "name": "審核完成",
+      "color": "#3A863A",
+      "description": "審查意見已發佈",
+      "project": "審核中"
+    },
+    {
+      "key": "fixing",
+      "name": "修正中",
+      "color": "#D5413C",
+      "description": "提交者修改中（依審查意見修正，或送審後自行修改）",
+      "project": "進行中"
+    },
+    {
+      "key": "help",
+      "name": "需協助",
+      "color": "#6B747C",
+      "description": "卡住了，需要有人協助或決定",
+      "project": "待人工處理"
+    }
+  ],
+  "flags": [
+    {
+      "key": "followup",
+      "name": "待確認追蹤",
+      "color": "#F1C40F",
+      "description": "審查有低風險項目，合併前要確認是否開 issue 追蹤",
+      "kind": "pr"
+    },
+    {
+      "key": "accept",
+      "name": "待驗收",
+      "color": "#B4E197",
+      "description": "已結案，還有驗收條件沒驗證；全部打勾後移除",
+      "kind": "issue"
+    },
+    {
+      "key": "design",
+      "name": "需設計確認",
+      "color": "#C5B4E3",
+      "description": "規格或原型沒寫到的畫面、要新顏色或新元件樣式，等使用者確認設計",
+      "kind": "issue"
+    },
+    {
+      "key": "merge",
+      "name": "待合併",
+      "color": "#F5B7B1",
+      "description": "審查通過，但符合合併閘門的排除條件，等使用者合併",
+      "kind": "pr"
+    },
+    {
+      "key": "pathok",
+      "name": "已確認受保護路徑",
+      "color": "#AED6F1",
+      "description": "使用者看過這個 PR 改到的受保護路徑，「受保護路徑」檢查通過；有新 commit 時自動移除",
+      "kind": "pr",
+      "manual": true
+    }
+  ],
+  "types": [
+    {
+      "key": "bug",
+      "name": "Bug 修復",
+      "color": "#C2185B",
+      "description": "功能異常或與規格不符",
+      "rename_from": "bug"
+    },
+    {
+      "key": "feature",
+      "name": "功能",
+      "color": "#A2EEEF",
+      "description": "新功能或需求調整",
+      "rename_from": "enhancement"
+    },
+    {
+      "key": "debt",
+      "name": "技術債",
+      "color": "#795548",
+      "description": "重構、效能或維護性改善，不改變功能"
+    }
+  ],
+  "planning": {
+    "note": "規劃欄位用的標籤（優先級、Epic），github-issue、github-issue-batch 透過 scripts/issue-planning.py 建立；不是狀態標籤，切換腳本不碰",
+    "priorities": [
+      {
+        "key": "M",
+        "name": "優先級：Must（M）",
+        "color": "#0B3D91",
+        "description": "一定要有"
+      },
+      {
+        "key": "S",
+        "name": "優先級：Should（S）",
+        "color": "#5B8DD6",
+        "description": "應該要有"
+      },
+      {
+        "key": "C",
+        "name": "優先級：Could（C）",
+        "color": "#C5D9F1",
+        "description": "可以有"
+      }
+    ],
+    "epic": {
+      "prefix": "Epic：",
+      "color": "#5E35B1",
+      "description": "{key} {name} 的 Epic 與子議題"
+    }
+  },
+  "project": {
+    "field": "Status",
+    "closed": "完成",
+    "options": [
+      {
+        "name": "待處理",
+        "color": "ORANGE",
+        "description": ""
+      },
+      {
+        "name": "進行中",
+        "color": "BLUE",
+        "description": ""
+      },
+      {
+        "name": "審核中",
+        "color": "PURPLE",
+        "description": ""
+      },
+      {
+        "name": "待人工處理",
+        "color": "RED",
+        "description": ""
+      },
+      {
+        "name": "完成",
+        "color": "GREEN",
+        "description": ""
+      }
+    ],
+    "options_note": "看板由左到右的欄位、圓圈顏色與說明，每個專案的看板都一樣；setup-repo.py project 照這份建立、檢查與修正",
+    "note": "標籤變動時 scripts/sync-project.py 同步 repo 連結的 GitHub Project（切標籤腳本與專案的 board-sync workflow 呼叫）：Status 欄位有對應選項的 Project 才同步；關閉由 Project 內建 workflow 移到 closed，已關閉的 issue 移除人工標籤時由腳本移回 closed",
+    "human": {
+      "column": "待人工處理",
+      "reason": "人工處理原因",
+      "legacy": [
+        "需協助"
+      ],
+      "keys": [
+        "help",
+        "followup",
+        "accept",
+        "design",
+        "merge"
+      ],
+      "note": "issue 本身、或它處理中（開著）的 PR 有 keys 裡任一個標籤時，issue 卡片放 column；PR 沒有相關 issue 時 PR 自己放 column；reason 是寫原因的文字欄位名稱；Project 還沒把舊欄位改名時用 legacy 裡的選項"
+    }
+  }
+}
