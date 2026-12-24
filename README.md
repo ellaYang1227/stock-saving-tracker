@@ -76,7 +76,7 @@ npm run dev
 |---|---|
 | `npm test` | **推送前必跑**：邏輯與元件測試（Vitest，跑一次） |
 | `npm run test:watch` | 改程式時讓 Vitest 持續重跑 |
-| `npm run test:e2e` | **推送前必跑**：畫面與操作測試（Playwright），先建置再用 `vite preview` 跑 390、360、1280 三種寬度。第一次要先 `npx playwright install chromium` |
+| `npm run test:e2e` | **推送前必跑**：畫面與操作測試（Playwright），先建置再用 `vite preview` 跑 390、360、1280 三種寬度，用到範例畫面的驗收測試另外連開發伺服器（port 4175）。第一次要先 `npx playwright install chromium`；只跑共用的畫面測試、不跑驗收測試時加環境變數 `E2E_SKIP_ACCEPTANCE=1` |
 
 ### 本機 Supabase
 
@@ -213,7 +213,8 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 
 | 工作流程 | 觸發 | 做什麼 | 失敗時 |
 |---|---|---|---|
-| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置、Vitest、Playwright（失敗時報告存成 Artifact `playwright-report`）；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
+| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置、Vitest、Playwright（不含 `e2e/acceptance/`；失敗時報告存成 Artifact `playwright-report`）；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
+| `ci.yml`「驗收測試」 | PR、推送到 `main` | 只跑已完成的卡的驗收測試：`e2e/acceptance/issue-<編號>.spec.ts` 對應的 issue 已關閉，或是這個 PR「Closes」的那張；還沒做的卡的驗收測試先合併進 `main` 也不會擋別的 PR（失敗時報告存成 Artifact `acceptance-report`） | 目前不擋合併（要不要列為必要檢查另外決定） |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |

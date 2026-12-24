@@ -140,3 +140,5 @@
 - 自動開發（https://github.com/ellaYang1227/stock-saving-tracker/issues/53）：github-issue-loop 在 Ella 的筆電上跑，只領 Phase 1 · MVP、照順序；規格、實作、測試、審查由不同 agent 處理、各用不同顏色；合併由 GitHub 必要檢查與自動合併把關，合併邊界 A～F（資料庫、設定與規則、設計、曾需協助、超過 400 行、Epic 第一張）由 Ella 合併，新增套件也算設定；試跑時先關自動合併，看 3～5 個 PR 再打開（Ella，2026-12-23）。
 - 測試：邏輯與元件用 Vitest，畫面與操作用 Playwright（390×844、360、1280），驗收測試放 `e2e/acceptance/` 並列為受保護路徑；需要登入、資料庫的測試連本機 Supabase（Ella，2026-12-23）。
 - 通用的流程、標籤、看板、通知放 toolkit（https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/13），https://github.com/ellaYang1227/stock-saving-tracker/issues/53〈規則或規格〉的四個 agent、設定檔與 workflow 照 toolkit 0.6.0 的 github-repo-init 對既有 repo 補建；專案自己的測試框架、CI、CLAUDE.md 手動做（Ella，2026-12-23）。
+- 底部視窗裡的表單送出失敗時，錯誤卡顯示在視窗內「儲存」正上方、間距 12px，不用畫面下方的提示卡；範例畫面的文字約定、不另放報讀用的重複文字見 https://github.com/ellaYang1227/stock-saving-tracker/issues/50〈規則或規格〉（Ella，2026-12-22 選 B；12px 2026-12-23）。
+- 驗收測試：CI「lint 與建置」不跑 `e2e/acceptance/`，另外的「驗收測試」工作只跑已關閉 issue 與本 PR「Closes」那張的驗收測試；用到範例畫面的驗收測試連開發伺服器（port 4175）（Ella，2026-12-23）。
