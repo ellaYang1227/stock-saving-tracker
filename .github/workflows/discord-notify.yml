@@ -4,15 +4,16 @@
 #     repo 有合併閘門（.github/workflows/merge-gate.yml）時，先等閘門判斷完（最多 3 分鐘）再發
 #   - issue 新增「需協助」「待驗收」「需設計確認」：由 human-attention.yml 發（和留言一樣，同時新增的合成一則），這裡不發
 #   - 手動執行（Actions 頁面，或 gh workflow run discord-notify.yml）：發一則測試通知，確認 Webhook 有沒有設好
-#   - PR 由 GitHub 自動合併：發「已自動合併」（自動合併要用 MERGE_TOKEN 開，見 merge-gate.yml）
-#     新增「審核完成」時必要檢查已經全過、閘門直接合併的，併在審核完成那則（「已由 GitHub 合併」），不另外發
+#   - PR 由 GitHub 自動合併：發「已自動合併」。repo 有合併閘門時由 merge-gate.yml 發，這裡不發
+#     新增「審核完成」時必要檢查已經全過、閘門直接合併的，併在審核完成那則（「，已自動合併」），不另外發
 # 每則只寫結論：專案與需不需要處理、哪個 PR、發生什麼事、下一步、連結；細節在 PR 的留言（references/messages.md）
 # 專案名稱放在 repo 的 Actions 變數 PROJECT_NAME；沒設時只寫 repo 名稱
 # Webhook 網址放在 repo 的 Secret DISCORD_WEBHOOK_URL；沒設時這個 workflow 什麼都不做
+# 用 pull_request_target：跑的是預設分支上的這份檔案（GitHub 的規則，和 PR 的目標分支無關），和合併閘門（merge-gate.yml）同一版，留言與通知的說法才會一致；不 checkout PR 的程式
 name: discord-notify
 
 on:
-  pull_request:
+  pull_request_target:
     types: [labeled, closed]
   workflow_dispatch:
 
@@ -25,8 +26,8 @@ jobs:
   notify:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == '審核完成') ||
-      (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.auto_merge)
+      (github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == '審核完成') ||
+      (github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.auto_merge)
     runs-on: ubuntu-latest
     steps:
       - name: 發到 Discord
@@ -81,16 +82,34 @@ jobs:
               # 網址用 < > 包起來，不顯示預覽圖
               return "\n".join(rows + ["", f"<{link}>"])
 
+          def board_card(body):
+              # PR 有相關 issue 時，看板放的是 issue 的卡片，不是 PR 的，寫出來才找得到（四個 workflow 的這段要一樣）
+              # 沒有相關 issue、沒有 board-sync（沒用看板）、讀不到時回傳空字串，不影響留言與通知
+              repo = os.environ["REPO"]
+
+              def get(path):
+                  r = subprocess.run(["gh", "api", f"repos/{repo}/{path}"], capture_output=True, text=True)
+                  return json.loads(r.stdout or "null") if r.returncode == 0 else None
+
+              m = re.search(r"^##\s*相關 issue\s*$(.*?)(?=^##\s|\Z)", (body or "").replace("\r", ""), flags=re.M | re.S)
+              rows = [x for x in (m.group(1).splitlines() if m else []) if re.search(r"\b(Closes|Related to)\b", x, flags=re.I)]
+              found = re.findall(r"(?:(?<![\w/])#|https://github\.com/" + re.escape(repo) + r"/issues/)(\d+)", "\n".join(rows), flags=re.I)
+              nums = [n for n in dict.fromkeys(found) if "pull_request" not in (get(f"issues/{n}") or {"pull_request": 1})]
+              if not nums or get("contents/.github/board-sync/sync-project.py") is None:
+                  return ""
+              return "看板上是 " + "、".join(f"issue #{n}" for n in nums) + " 的卡片"
+
           title, link, ref = os.environ["TITLE"], os.environ["LINK"], f"PR #{NUM}"
+          pr, flags = {}, []
           CANCEL = "要取消就移除「已確認受保護路徑」標籤"
           if os.environ["EVENT"] == "workflow_dispatch":
               need, what, todo = False, "Discord 通知已經設好", []
               ref, title, link = "測試通知", "之後要你處理時會發到這裡", f"https://github.com/{REPO}"
           elif ACTION == "closed":
-              comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", slurp=True) or []
-              after = any("<!-- github-workflow: merge-gate after-merge -->" in (c.get("body") or "")
-                          and (c.get("user") or {}).get("login") == "github-actions[bot]" for c in comments)
-              need, what, todo = after, "已自動合併", ["完成合併後要做的事（見 PR 留言）"] if after else []
+              if api(f"repos/{REPO}/contents/.github/workflows/merge-gate.yml") is not None:
+                  print("「已自動合併」由 merge-gate 通知")
+                  raise SystemExit(0)
+              need, what, todo = False, "已自動合併", []
           else:
               comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", slurp=True) or []
               reviews = [c["body"].replace("\r", "") for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")
@@ -136,6 +155,8 @@ jobs:
                           break
                       time.sleep(15)
                       pr = api(f"repos/{REPO}/pulls/{NUM}") or pr
+                  # 閘門可能在讀 PR 與讀留言之間剛合併：重新讀一次
+                  pr = api(f"repos/{REPO}/pulls/{NUM}") or pr
               names = {l["name"] for l in pr.get("labels", [])}
               flags = []
               # 結論是 🔄 時先修正，這兩個標籤要等審查通過才處理
@@ -151,7 +172,8 @@ jobs:
                                          "manual": "看 PR 留言的原因，再自己合併", "": "照 PR 留言處理，通常是看過後新增「已確認受保護路徑」標籤"}.get(state, "照 PR 留言處理")))
               need, what, todo = False, f"審核完成：{conclusion}", []
               if pr.get("merged"):
-                  what += "，已自動合併"
+                  # auto_merge 有值的由 GitHub 合併，「已自動合併」另外發一則；閘門直接合併的併在這則
+                  what += "，必要檢查全過後自動合併" if pr.get("auto_merge") else "，已自動合併"
               elif gate == "countdown" and "待確認追蹤" not in names:
                   what, todo = what + "，倒數後自動合併", [CANCEL]
               elif flags:
@@ -168,7 +190,9 @@ jobs:
                   what += "，loop 會自動修正"
               else:
                   need, todo = True, ["照審查留言修正，再重新送審"]
-          text = notice(need, what, todo, ref, title, link)
+          # 有「待合併」「待確認追蹤」時卡片在看板的「待人工處理」
+          card = board_card(pr.get("body")) if need and flags else ""
+          text = notice(need, what + (f"\n{card}" if card else ""), todo, ref, title, link)
           # allowed_mentions 為空：內文出現 @everyone 之類也不會通知整個頻道
           req = urllib.request.Request(os.environ["WEBHOOK"], data=json.dumps({"content": text, "allowed_mentions": {"parse": []}}).encode(),
                                        headers={"Content-Type": "application/json", "User-Agent": "github-workflow-discord-notify"})

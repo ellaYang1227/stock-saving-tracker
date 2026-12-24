@@ -7,12 +7,13 @@
 #   - GitHub Actions 用 GITHUB_TOKEN 新增的標籤不會觸發這裡：合併閘門（merge-gate.yml）新增「待合併」時自己用同一個格式留言
 #   - issue 的標籤（需協助、待驗收、需設計確認）同時發一則 Discord 通知，和留言一樣合成一則（Secret DISCORD_WEBHOOK_URL 沒設時不發）；
 #     PR 的「待確認追蹤」「待合併」併在 discord-notify.yml 的審核完成那則，這裡不發
+# 用 pull_request_target：跑的是預設分支上的這份檔案（GitHub 的規則，和 PR 的目標分支無關），和合併閘門（merge-gate.yml）同一版，留言與通知的說法才會一致；不 checkout PR 的程式
 name: human-attention
 
 on:
   issues:
     types: [labeled]
-  pull_request:
+  pull_request_target:
     types: [labeled]
 
 permissions:
@@ -81,6 +82,23 @@ jobs:
               # 網址用 < > 包起來，不顯示預覽圖
               return "\n".join(rows + ["", f"<{link}>"])
 
+          def board_card(body):
+              # PR 有相關 issue 時，看板放的是 issue 的卡片，不是 PR 的，寫出來才找得到（四個 workflow 的這段要一樣）
+              # 沒有相關 issue、沒有 board-sync（沒用看板）、讀不到時回傳空字串，不影響留言與通知
+              repo = os.environ["REPO"]
+
+              def get(path):
+                  r = subprocess.run(["gh", "api", f"repos/{repo}/{path}"], capture_output=True, text=True)
+                  return json.loads(r.stdout or "null") if r.returncode == 0 else None
+
+              m = re.search(r"^##\s*相關 issue\s*$(.*?)(?=^##\s|\Z)", (body or "").replace("\r", ""), flags=re.M | re.S)
+              rows = [x for x in (m.group(1).splitlines() if m else []) if re.search(r"\b(Closes|Related to)\b", x, flags=re.I)]
+              found = re.findall(r"(?:(?<![\w/])#|https://github\.com/" + re.escape(repo) + r"/issues/)(\d+)", "\n".join(rows), flags=re.I)
+              nums = [n for n in dict.fromkeys(found) if "pull_request" not in (get(f"issues/{n}") or {"pull_request": 1})]
+              if not nums or get("contents/.github/board-sync/sync-project.py") is None:
+                  return ""
+              return "看板上是 " + "、".join(f"issue #{n}" for n in nums) + " 的卡片"
+
           item = json.load(open("item.json", encoding="utf-8"))
           events = [e for page in json.load(open("events.json", encoding="utf-8")) for e in page]
           comments = [c for page in json.load(open("comments.json", encoding="utf-8")) for c in page]
@@ -102,7 +120,8 @@ jobs:
               return [items[0][1]] if len(items) == 1 else [f"- **{n}**：{x}" for n, x in items]
           kind = "PR" if item.get("pull_request") else "issue"
           names = "」「".join(p[1] for p in pending)
-          parts = ["## 🙋 需要人工處理", "", "**發生什麼事**", f"這{'個 PR' if kind == 'PR' else '張 issue'} 新增了「{names}」標籤", "",
+          card = board_card(item.get("body")) if kind == "PR" else ""
+          parts = ["## 🙋 需要人工處理", "", "**發生什麼事**", f"這{'個 PR' if kind == 'PR' else '張 issue'} 新增了「{names}」標籤", *(["", card] if card else []), "",
                    "**下一步**", *rows([(p[1], p[2]) for p in pending]), "",
                    "**什麼時候算完成**", *rows([(p[1], p[3].replace("<編號>", os.environ["NUM"])) for p in pending]), ""]
           parts.append(f"<!-- github-workflow: human-attention labels={','.join(p[0] for p in pending)} -->")
