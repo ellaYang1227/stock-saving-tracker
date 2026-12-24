@@ -117,6 +117,8 @@ jobs:
               ok_marker in (c.get("body") or "") and (c.get("user") or {}).get("login") == "github-actions[bot]" for c in comments)
 
           def post(context, state, desc, url):
+              # GitHub 的 status 說明不收 4 位元組的字元（例如 🔄），送了整筆會失敗，舊的結果會留著
+              desc = "".join(c for c in desc if ord(c) <= 0xFFFF).strip()
               body = {"state": state, "context": context, "description": desc[:140], "target_url": url}
               subprocess.run(["gh", "api", f"repos/{os.environ['REPO']}/statuses/{head}", "-X", "POST", "--input", "-"],
                              input=json.dumps(body), text=True, check=True, capture_output=True)
@@ -165,7 +167,7 @@ jobs:
               hint = "；有「已確認受保護路徑」但不是對目前的 commit 確認的，拿掉再貼一次" if OK_LABEL in labels else ""
               post("受保護路徑", "failure", f"{bad[0]}（共 {len(bad)} 項）{hint}", run_url)
               marker = f"<!-- github-workflow: protected-paths head={head} -->"
-              if not any(marker in (c.get("body") or "") for c in comments):
+              if not any(marker in (c.get("body") or "") and (c.get("user") or {}).get("login") == "github-actions[bot]" for c in comments):
                   if subprocess.run(["gh", "api", f"repos/{REPO}/labels/{HOLD['name']}"], capture_output=True).returncode != 0:
                       subprocess.run(["gh", "api", f"repos/{REPO}/labels", "-X", "POST", "--input", "-"], input=json.dumps(HOLD), text=True, capture_output=True)
                   if HOLD["name"] not in labels:
@@ -182,7 +184,23 @@ jobs:
               post("受保護路徑", "success", "沒有改到受保護路徑", run_url)
 
           # 審查通過
-          reviews = [c for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")]
+          _writer = {}
+
+          def can_write(user):
+              # 公開 repo 任何人都能留言、組織成員不一定有寫入權限：查實際權限，只認 admin、write（maintain 也回 write）
+              login = (user or {}).get("login") or ""
+              if login and login not in _writer:
+                  r = subprocess.run(["gh", "api", f"repos/{REPO}/collaborators/{login}/permission"], capture_output=True, text=True)
+                  if r.returncode != 0 and "HTTP 404" not in r.stderr:
+                      # 先寫 pending 再失敗：不寫的話，同一個 commit 先前的 success 會留著
+                      post("審查通過", "pending", "查不到審查者的權限，請重跑這個 workflow", pr["html_url"])
+                      raise SystemExit(f"查不到 {login} 的權限：{r.stderr.strip()[:200]}")
+                  _writer[login] = r.returncode == 0 and json.loads(r.stdout).get("permission") in ("admin", "write")
+              return _writer.get(login, False)
+
+          # 只認有寫入權限的人發的審查
+          reviews = [c for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")
+                     and can_write(c.get("user"))]
           state, desc = "pending", "還沒有審查 comment"
           if reviews:
               body = reviews[-1]["body"].replace("\r", "")

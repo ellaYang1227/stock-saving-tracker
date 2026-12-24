@@ -55,6 +55,15 @@ jobs:
               data = json.loads(r.stdout or "null")
               return [x for page in data for x in page] if slurp else data
 
+          _writer = {}
+
+          def can_write(user):
+              # 只認有寫入權限的人發的審查（公開 repo 任何人都能留言）；查不到就不算
+              login = (user or {}).get("login") or ""
+              if login and login not in _writer:
+                  _writer[login] = (api(f"repos/{REPO}/collaborators/{login}/permission") or {}).get("permission") in ("admin", "write")
+              return _writer.get(login, False)
+
           source = REPO.split("/", 1)[1]
           if os.environ.get("PROJECT"):
               source = f"{os.environ['PROJECT']}（{source}）"
@@ -64,7 +73,8 @@ jobs:
               event = f"PR #{NUM} 已由 GitHub 自動合併"
           else:
               comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", slurp=True) or []
-              reviews = [c["body"].replace("\r", "") for c in comments if "## 審核結論" in (c.get("body") or "")]
+              reviews = [c["body"].replace("\r", "") for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")
+                         and can_write(c.get("user"))]
               review = reviews[-1] if reviews else ""
               m = re.search(r"^## 審核結論\s*\n+(.+)$", review, flags=re.M)
               conclusion = m.group(1).replace("**", "").strip() if m else "（沒有審查 comment）"

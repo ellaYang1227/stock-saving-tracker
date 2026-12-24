@@ -143,3 +143,4 @@
 - 底部視窗裡的表單送出失敗時，錯誤卡顯示在視窗內「儲存」正上方、間距 12px，不用畫面下方的提示卡；範例畫面的文字約定、不另放報讀用的重複文字見 https://github.com/ellaYang1227/stock-saving-tracker/issues/50〈規則或規格〉（Ella，2026-12-22 選 B；12px 2026-12-23）。
 - 驗收測試：CI「lint 與建置」不跑 `e2e/acceptance/`，另外的「驗收測試」工作只跑已關閉 issue 與本 PR「Closes」那張的驗收測試；用到範例畫面的驗收測試連開發伺服器（port 4175）（Ella，2026-12-23）。
 - 「驗收測試」列為 `main` 的必要檢查（Ella，2026-12-24）。
+- 規範、範本、標籤、看板、workflow 的修改都要同步更新到 ellayang-claude-toolkit，還沒更新的在那裡開 issue 追蹤（Ella，2026-12-24）。
