@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import userEvent, { type UserEvent } from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { Form } from '@/components/form/Form'
 import { TextField } from '@/components/form/TextField'
@@ -12,20 +12,26 @@ import { FieldSubmitError } from '@/lib/submitError'
 
 const schema = z.object({ name: z.string().trim().min(1, '請輸入名稱') })
 
-function NameForm({ onSubmit }: { onSubmit: (values: z.infer<typeof schema>) => Promise<void> }) {
+type NameFormProps = {
+  onSubmit: (values: z.infer<typeof schema>) => Promise<void>
+  showErrorInForm?: boolean
+  onCancel?: () => void
+}
+
+function NameForm(props: NameFormProps) {
   const form = useZodForm(schema, { name: '' })
   return (
-    <Form form={form} onSubmit={onSubmit} submitLabel="儲存">
+    <Form form={form} submitLabel="儲存" {...props}>
       <TextField name="name" label="名稱" required />
     </Form>
   )
 }
 
-function renderForm(onSubmit: (values: z.infer<typeof schema>) => Promise<void>) {
+function renderForm(onSubmit: NameFormProps['onSubmit'], options: Omit<NameFormProps, 'onSubmit'> = {}) {
   return render(
     <MemoryRouter>
       <ToastProvider>
-        <NameForm onSubmit={onSubmit} />
+        <NameForm onSubmit={onSubmit} {...options} />
         <ToastViewport />
       </ToastProvider>
     </MemoryRouter>,
@@ -77,5 +83,81 @@ describe('共用表單', () => {
 
     expect(await screen.findByText('無法儲存')).toBeInTheDocument()
     expect(field).toHaveValue('台積電')
+  })
+})
+
+describe('送出錯誤顯示在表單內', () => {
+  const errorCard = () => screen.queryByRole('group', { name: '無法儲存', description: /請再按一次儲存。$/ })
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  async function failOnce(user: UserEvent, onSubmit: NameFormProps['onSubmit']) {
+    renderForm(onSubmit, { showErrorInForm: true })
+    await user.type(screen.getByRole('textbox', { name: /名稱/ }), '台積電')
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(errorCard()).toHaveFocus())
+  }
+
+  it('錯誤卡在表單內並取得焦點，不顯示提示卡，填的內容保留', async () => {
+    await failOnce(userEvent.setup(), () => Promise.reject(new Error('network')))
+
+    expect(errorCard()?.closest('form')).not.toBeNull()
+    expect(screen.getAllByText(/無法儲存/)).toHaveLength(1)
+    expect(screen.queryByRole('button', { name: '關閉提示' })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: /名稱/ })).toHaveValue('台積電')
+  })
+
+  it('改欄位內容時錯誤卡還在；再送出時先收起，又失敗時重新出現並取得焦點', async () => {
+    const user = userEvent.setup()
+    let fail = () => {}
+    const onSubmit = vi
+      .fn<NameFormProps['onSubmit']>()
+      .mockRejectedValueOnce(new Error('network'))
+      .mockImplementationOnce(() => new Promise((_, reject) => (fail = () => reject(new Error('network')))))
+    await failOnce(user, onSubmit)
+
+    await user.type(screen.getByRole('textbox', { name: /名稱/ }), '二')
+    expect(errorCard()).toBeInTheDocument()
+
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+    expect(errorCard()).not.toBeInTheDocument()
+
+    fail()
+    await vi.waitFor(() => expect(errorCard()).toHaveFocus())
+  })
+
+  it('對得到欄位的錯誤顯示在欄位下方，不出現錯誤卡', async () => {
+    const user = userEvent.setup()
+    renderForm(() => Promise.reject(new FieldSubmitError([{ name: 'name', message: '名稱已存在' }])), {
+      showErrorInForm: true,
+    })
+    await user.type(screen.getByRole('textbox', { name: /名稱/ }), '台積電')
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+
+    expect(await screen.findByText('名稱已存在')).toBeInTheDocument()
+    expect(errorCard()).not.toBeInTheDocument()
+  })
+
+  it('送出中「取消」停用，結束後可以按', async () => {
+    const user = userEvent.setup()
+    let finish = () => {}
+    const onCancel = vi.fn()
+    renderForm(() => new Promise<void>((resolve) => (finish = resolve)), { onCancel })
+    await user.type(screen.getByRole('textbox', { name: /名稱/ }), '台積電')
+    await user.click(screen.getByRole('button', { name: '儲存' }))
+    const cancel = screen.getByRole('button', { name: '取消' })
+    await vi.waitFor(() => expect(cancel).toBeDisabled())
+
+    finish()
+    await vi.waitFor(() => expect(cancel).toBeEnabled())
+    await user.click(cancel)
+    expect(onCancel).toHaveBeenCalledTimes(1)
   })
 })

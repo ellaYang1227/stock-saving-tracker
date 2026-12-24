@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type ReactNode } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import type { Path } from 'react-hook-form'
 import { z } from 'zod'
@@ -9,6 +9,7 @@ import { SelectField } from '@/components/form/SelectField'
 import { TextField } from '@/components/form/TextField'
 import { useZodForm } from '@/components/form/useZodForm'
 import { ActionSheet } from '@/components/sheet/ActionSheet'
+import { BottomSheet } from '@/components/sheet/BottomSheet'
 import { ConfirmSheet } from '@/components/sheet/ConfirmSheet'
 import { QueryState } from '@/components/state/QueryState'
 import { useToast } from '@/components/toast/useToast'
@@ -30,6 +31,7 @@ export default function DevComponentsPage() {
       <DataStateDemo />
       <ToastDemo />
       <SheetDemo />
+      <SheetFormDemo />
     </>
   )
 }
@@ -107,38 +109,46 @@ const demoConstraints: ConstraintMap<Path<z.input<typeof demoSchema>>> = {
   demo_accounts_name_key: { name: 'name', message: '已經有同名的帳戶' },
 }
 
+const SUBMIT_RESULT_LABEL = '送出結果（送出延遲 2 秒）'
+
+const SUBMIT_RESULT_OPTIONS: { value: SubmitResult; label: string }[] = [
+  { value: 'ok', label: '成功' },
+  { value: 'network', label: '失敗：網路斷線' },
+  { value: 'field', label: '失敗：資料庫擋下，對得到欄位' },
+]
+
+/** 模擬送出：等 2 秒後照選單成功或失敗 */
+async function simulateSubmit(result: SubmitResult) {
+  await wait(2000)
+  if (result === 'network') throw new Error('網路斷線')
+  if (result === 'field') {
+    throwFormError(
+      { code: '23505', message: 'duplicate key value violates unique constraint "demo_accounts_name_key"' },
+      demoConstraints,
+    )
+  }
+  if (result === 'unmapped') {
+    throwFormError({ code: '23514', message: 'new row violates check constraint "demo_accounts_other_check"' }, {})
+  }
+}
+
 function FormDemo() {
   const { show } = useToast()
   const [result, setResult] = useState<SubmitResult>('ok')
   const form = useZodForm(demoSchema, { name: '', fee: '', note: '', kind: 'tw' })
 
   const handleSubmit = async () => {
-    await wait(2000)
-    if (result === 'network') throw new Error('網路斷線')
-    if (result === 'field') {
-      throwFormError(
-        { code: '23505', message: 'duplicate key value violates unique constraint "demo_accounts_name_key"' },
-        demoConstraints,
-      )
-    }
-    if (result === 'unmapped') {
-      throwFormError({ code: '23514', message: 'new row violates check constraint "demo_accounts_other_check"' }, {})
-    }
+    await simulateSubmit(result)
     show({ kind: 'ok', title: '已儲存' })
   }
 
   return (
     <Section title="表單">
       <DemoSelect<SubmitResult>
-        label="送出結果（送出延遲 2 秒）"
+        label={SUBMIT_RESULT_LABEL}
         value={result}
         onChange={setResult}
-        options={[
-          { value: 'ok', label: '成功' },
-          { value: 'network', label: '失敗：網路斷線' },
-          { value: 'field', label: '失敗：資料庫擋下，對得到欄位' },
-          { value: 'unmapped', label: '失敗：資料庫擋下，對不到欄位' },
-        ]}
+        options={[...SUBMIT_RESULT_OPTIONS, { value: 'unmapped', label: '失敗：資料庫擋下，對不到欄位' }]}
       />
       <Form form={form} onSubmit={handleSubmit} submitLabel="儲存">
         <TextField name="name" label="帳戶名稱" required autoComplete="off" />
@@ -346,5 +356,51 @@ function SheetDemo() {
         />
       )}
     </Section>
+  )
+}
+
+function SheetFormDemo() {
+  const [result, setResult] = useState<SubmitResult>('ok')
+  const [isOpen, setIsOpen] = useState(false)
+
+  return (
+    <Section title="底部視窗表單">
+      <DemoSelect<SubmitResult>
+        label={SUBMIT_RESULT_LABEL}
+        value={result}
+        onChange={setResult}
+        options={SUBMIT_RESULT_OPTIONS}
+      />
+      <Button className="w-full" onClick={() => setIsOpen(true)}>
+        新增券商帳戶
+      </Button>
+      {isOpen && <AccountSheet result={result} onClose={() => setIsOpen(false)} />}
+    </Section>
+  )
+}
+
+const accountSchema = demoSchema.pick({ name: true })
+
+/** 打開時才渲染，關閉後填的內容與錯誤卡都不會留到下次 */
+function AccountSheet({ result, onClose }: { result: SubmitResult; onClose: () => void }) {
+  const titleId = useId()
+  const { show } = useToast()
+  const form = useZodForm(accountSchema, { name: '' })
+
+  const handleSubmit = async () => {
+    await simulateSubmit(result)
+    onClose()
+    show({ kind: 'ok', title: '已新增券商帳戶' })
+  }
+
+  return (
+    <BottomSheet labelledBy={titleId} onClose={form.formState.isSubmitting ? undefined : onClose}>
+      <h2 id={titleId} className="mb-2 text-base font-bold">
+        新增券商帳戶
+      </h2>
+      <Form form={form} onSubmit={handleSubmit} submitLabel="儲存" showErrorInForm onCancel={onClose}>
+        <TextField name="name" label="帳戶名稱" required autoComplete="off" />
+      </Form>
+    </BottomSheet>
   )
 }
