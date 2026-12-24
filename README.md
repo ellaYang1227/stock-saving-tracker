@@ -107,6 +107,7 @@ stock-saving-tracker/
 │   ├── agents/                   # 自動開發的四個角色：規格、實作、測試、審查（見「自動開發」）
 │   ├── github-issue-loop.md      # 自動開發的設定
 │   └── settings.json             # 專案啟用的 Claude Code plugin
+├── .github/board-sync/           # 看板同步程式，原樣來自 github-workflow，不在這裡改
 ├── .github/workflows/            # GitHub Actions（見「CI / CD 與部署」）
 ├── docs/
 │   ├── code-review/              # PR 審查完整版（不進版控）
