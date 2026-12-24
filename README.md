@@ -218,7 +218,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |
-| `required-checks.yml` | PR 的每個事件、PR 上的留言 | 算「受保護路徑」（改到 `e2e/acceptance/`、`.github/workflows/`，或新增 `.skip(`、`.only(` 就失敗）與「審查通過」（有寫入權限的人發的最新審查是 ✅、對到目前的 commit） | 列為必要檢查後不能合併 |
+| `required-checks.yml` | PR 的每個事件、PR 上的留言 | 算「受保護路徑」（改到 `e2e/acceptance/`、`.github/workflows/`，或新增 `.skip(`、`.only(` 就失敗）與「審查通過」（有寫入權限的人發的最新審查是 ✅、對到目前的 commit） | 不能合併 |
 | `merge-gate.yml` | PR 貼「審核完成」、拿掉「待確認追蹤」等 | 合併閘門：符合〈自動開發〉的合併邊界就貼「待合併」，否則開 GitHub 自動合併；目前自動合併關閉，一律貼「待合併」 | 不影響合併 |
 | `human-attention.yml` | issue、PR 貼上人工介入標籤 | 留言寫要做什麼、怎樣算處理完；issue 的「需協助」「待驗收」「需設計確認」通知 Discord | 不影響合併 |
 | `discord-notify.yml` | PR 貼「審核完成」、PR 自動合併 | 通知 Discord，第二行標明需不需要人工處理 | 不影響合併 |
