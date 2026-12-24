@@ -7,12 +7,13 @@
 #   - GitHub Actions 用 GITHUB_TOKEN 新增的標籤不會觸發這裡：合併閘門（merge-gate.yml）新增「待合併」時自己用同一個格式留言
 #   - issue 的標籤（需協助、待驗收、需設計確認）同時發一則 Discord 通知，和留言一樣合成一則（Secret DISCORD_WEBHOOK_URL 沒設時不發）；
 #     PR 的「待確認追蹤」「待合併」併在 discord-notify.yml 的審核完成那則，這裡不發
+# 用 pull_request_target：跑的是預設分支上的這份檔案（GitHub 的規則，和 PR 的目標分支無關），和合併閘門（merge-gate.yml）同一版，留言與通知的說法才會一致；不 checkout PR 的程式
 name: human-attention
 
 on:
   issues:
     types: [labeled]
-  pull_request:
+  pull_request_target:
     types: [labeled]
 
 permissions:

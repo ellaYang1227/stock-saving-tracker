@@ -9,10 +9,11 @@
 # 每則只寫結論：專案與需不需要處理、哪個 PR、發生什麼事、下一步、連結；細節在 PR 的留言（references/messages.md）
 # 專案名稱放在 repo 的 Actions 變數 PROJECT_NAME；沒設時只寫 repo 名稱
 # Webhook 網址放在 repo 的 Secret DISCORD_WEBHOOK_URL；沒設時這個 workflow 什麼都不做
+# 用 pull_request_target：跑的是預設分支上的這份檔案（GitHub 的規則，和 PR 的目標分支無關），和合併閘門（merge-gate.yml）同一版，留言與通知的說法才會一致；不 checkout PR 的程式
 name: discord-notify
 
 on:
-  pull_request:
+  pull_request_target:
     types: [labeled, closed]
   workflow_dispatch:
 
@@ -25,8 +26,8 @@ jobs:
   notify:
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && github.event.action == 'labeled' && github.event.label.name == '審核完成') ||
-      (github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.auto_merge)
+      (github.event_name == 'pull_request_target' && github.event.action == 'labeled' && github.event.label.name == '審核完成') ||
+      (github.event_name == 'pull_request_target' && github.event.action == 'closed' && github.event.pull_request.merged && github.event.pull_request.auto_merge)
     runs-on: ubuntu-latest
     steps:
       - name: 發到 Discord

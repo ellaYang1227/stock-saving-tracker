@@ -8,8 +8,8 @@
 #     也代表同意合併：merge-gate.yml 會先留言、等幾分鐘可以取消，審查與其他必要檢查全過時合併。
 #     PR 有新 commit 或重新開啟時自動移除這個標籤（確認的是舊內容）。loop 不新增這個標籤（切標籤腳本不接受）
 # 分支保護的必要檢查來源選「GitHub Actions」，不要選 Any source
-# 用 pull_request_target：跑的是目標分支上已合併的這份檔案，PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
-# issue_comment 事件只用預設分支上的 workflow：起始分支不是預設分支時，這個檔兩邊都要有
+# 用 pull_request_target：跑的是預設分支上的這份檔案（GitHub 的規則，和 PR 的目標分支無關），PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
+# issue_comment 事件也只用預設分支上的 workflow：起始分支不是預設分支時，這個檔要帶到預設分支才會執行
 # 說明見 github-workflow 的 skills/github-issue-loop/SKILL.md〈GitHub 把關合併〉
 name: required-checks
 

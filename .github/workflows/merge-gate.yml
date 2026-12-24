@@ -12,7 +12,7 @@
 #   - PR 有新 commit：先關掉自動合併（新的 head 還沒審），重新審查新增「審核完成」後再判斷
 #   - PR 合併或關閉：移除「待合併」
 #   - 「自動合併」設定是關閉時也要放這個檔：一律新增「待合併」，等人合併的 PR 才會進看板「待人工處理」
-# 用 pull_request_target：跑的是目標分支上已合併的這份檔案，PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
+# 用 pull_request_target：跑的是預設分支上的這份檔案（GitHub 的規則，和 PR 的目標分支無關），PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
 # 注意：用 GITHUB_TOKEN 開的自動合併，合併後不會觸發其他 workflow（GitHub 的限制：GITHUB_TOKEN 造成的事件不再觸發 workflow），
 #   Discord「已自動合併」、合併到目標分支後的 CI 都不會跑，PR 寫的 Closes issue 也不會自動關閉（loop 的〈合併後收尾〉會關）。要它們照常跑，建 fine-grained token（這個 repo 的 Contents、
 #   Pull requests、Workflows 讀寫）存成 repo Secret MERGE_TOKEN；沒設時用 GITHUB_TOKEN
