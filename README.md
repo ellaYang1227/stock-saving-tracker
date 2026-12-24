@@ -208,7 +208,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | `DISCORD_WEBHOOK_URL` | GitHub Secrets、Edge Function secrets | GitHub：排程失敗與 PR 狀態通知，沒設時不通知；Edge Function：每日檢查用，沒設時檢查回報失敗 |
 | `PROJECT_NAME` | GitHub Actions 變數；Edge Function secrets（選填） | Discord 通知第一行的專案名稱。GitHub 沒設時只寫 repo 名稱；每日檢查讀 Edge Function 那一處，沒設時用「存股小帳本」 |
 | `PROJECT_TOKEN` | GitHub Secrets | 標籤變動時同步 GitHub Project（看板）的卡片：classic token，只勾 `project`。沒設時略過，過期時 `board-sync` 會失敗、看板不會自動更新 |
-| `MERGE_TOKEN` | GitHub Secrets | 必設，自動合併用：fine-grained token，命名 `MERGE_TOKEN-stock-saving-tracker`，只選這個 repo、不和其他專案共用，權限 Contents、Pull requests、Workflows 讀寫。沒設或過期時，自動合併後不會跑 `main` 的 CI、不會自動關閉 PR 寫的 issue，過期時還會開不了自動合併 |
+| `MERGE_TOKEN` | GitHub Secrets | 必設，自動合併用：fine-grained token，命名 `MERGE_TOKEN-stock-saving-tracker`，只選這個 repo、不和其他專案共用，權限 Contents、Pull requests、Workflows 讀寫。沒設時照樣自動合併，但不會跑 `main` 的 CI、不會自動關閉 PR 寫的 issue；過期時不會自動合併，PR 會留言「開不了自動合併」，要自己合併並換新的權杖 |
 
 GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Function secrets 在 Supabase 網頁的 Edge Functions → Secrets；Vault 在 SQL Editor 用 `vault.create_secret` 建立。
 
