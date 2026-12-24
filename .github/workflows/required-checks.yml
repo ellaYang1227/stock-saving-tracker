@@ -27,6 +27,7 @@ permissions:
 env:
   # ===== 專案設定 =====
   # 受保護路徑：一行一個 glob（** 跨資料夾、* 不跨；結尾 / 代表整個資料夾）。
+  # 開頭加「既有：」只擋修改、刪除、改名已經存在的檔案，新增的不擋（例如「既有：supabase/migrations/」：可以加新 migration，不能改已套用的）
   # 和 .claude/github-issue-loop.md 的「受保護路徑」相同（loop 啟動時會比對）；.github/workflows/ 一定要留，workflow 也能寫 status
   PROTECTED_PATHS: |
     e2e/acceptance/
