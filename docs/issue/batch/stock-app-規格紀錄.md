@@ -144,3 +144,4 @@
 - 驗收測試：CI「lint 與建置」不跑 `e2e/acceptance/`，另外的「驗收測試」工作只跑已關閉 issue 與本 PR「Closes」那張的驗收測試；用到範例畫面的驗收測試連開發伺服器（port 4175）（Ella，2026-12-23）。
 - 「驗收測試」列為 `main` 的必要檢查（Ella，2026-12-24）。
 - 規範、範本、標籤、看板、workflow 的修改都要同步更新到 ellayang-claude-toolkit，還沒更新的在那裡開 issue 追蹤（Ella，2026-12-24）。
+- 標籤的用詞統一寫「新增」「移除」，不寫「貼上」「拿掉」，和 GitHub 上的操作一樣；規則在 github-workflow 0.9.2 的 `references/status-labels.md`〈標籤的用詞〉（Ella，2026-12-24）。

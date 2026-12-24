@@ -1,10 +1,10 @@
-# github-workflow：貼上人工介入標籤時留言寫要做什麼
+# github-workflow：新增人工介入標籤時留言寫要做什麼
 # 放在專案的 .github/workflows/human-attention.yml，說明見 github-workflow 的 references/status-labels.md〈人工介入標籤〉
-#   - issue 或 PR 貼上「需協助」「待驗收」「需設計確認」「待確認追蹤」「待合併」時，在那張 issue 或 PR 發一則留言：
+#   - issue 或 PR 新增「需協助」「待驗收」「需設計確認」「待確認追蹤」「待合併」時，在那張 issue 或 PR 發一則留言：
 #     每個標籤一段，寫要做什麼與解除條件
-#   - 30 秒內貼了兩個以上時合成一則（同一張 issue 或 PR 的事件排隊執行，先跑的那次把一起貼的都寫進去）
-#   - 已經留過言的標籤不重複留；拿掉又貼上才再留。網頁上手動貼的也算
-#   - GitHub Actions 用 GITHUB_TOKEN 貼的標籤不會觸發這裡：合併閘門（merge-gate.yml）貼「待合併」時自己用同一個格式留言
+#   - 30 秒內新增兩個以上時合成一則（同一張 issue 或 PR 的事件排隊執行，先跑的那次把一起新增的都寫進去）
+#   - 已經留過言的標籤不重複留；移除又新增才再留。網頁上手動新增的也算
+#   - GitHub Actions 用 GITHUB_TOKEN 新增的標籤不會觸發這裡：合併閘門（merge-gate.yml）新增「待合併」時自己用同一個格式留言
 #   - issue 的標籤（需協助、待驗收、需設計確認）同時發一則 Discord 通知，和留言一樣合成一則（Secret DISCORD_WEBHOOK_URL 沒設時不發）；
 #     PR 的「待確認追蹤」「待合併」併在 discord-notify.yml 的審核完成那則，這裡不發
 name: human-attention
@@ -30,7 +30,7 @@ jobs:
       contains(fromJSON('["需協助","待驗收","需設計確認","待確認追蹤","待合併"]'), github.event.label.name)
     runs-on: ubuntu-latest
     steps:
-      - name: 等同時貼的其他標籤
+      - name: 等同時新增的其他標籤
         run: sleep 30
       - name: 留言
         env:
@@ -50,13 +50,13 @@ jobs:
               ("help", "需協助", "看這張 issue 最新的「需協助」說明，決定怎麼處理（補規格、改設定，或自己接手）",
                "問題解決後切回原本的狀態；要讓 loop 重新領取就切回「待處理」"),
               ("design", "需設計確認", "確認規格或原型沒寫到的畫面、要新增的顏色或元件樣式（看 issue〈待確認〉）",
-               "確認的結果寫進〈已確認〉後拿掉"),
+               "確認的結果寫進〈已確認〉後，在右側的「Labels」移除「需設計確認」標籤，或請 Claude 移除"),
               ("followup", "待確認追蹤", "看最新一則審查 comment 的追蹤事項，逐項決定要不要開 issue",
-               "每一項都決定好（開好 issue 或確認不開）後拿掉；拿掉後才會合併"),
+               "每一項都決定好（開好 issue 或確認不開）後，在右側的「Labels」移除「待確認追蹤」標籤，或請 Claude 移除；移除後才會合併"),
               ("merge", "待合併", "這個 PR 符合合併閘門的排除條件，GitHub 不會自動合併；看過後自己合併（原因見合併閘門的留言）",
-               "PR 合併或關閉時自動拿掉"),
+               "PR 合併或關閉時自動移除"),
               ("accept", "待驗收", "照 issue 沒打勾的驗收條件回頭確認（條件後面註記了原因與預計時間）",
-               "驗收條件全部打勾後拿掉（例如說「#<編號> 驗完了」）"),
+               "驗收條件全部打勾後，在右側的「Labels」移除「待驗收」標籤，或請 Claude 處理（例如說「#<編號> 驗完了」）"),
           ]
           MARK = re.compile(r"<!-- github-workflow: human-attention labels=([a-z,]+) -->")
           item = json.load(open("item.json", encoding="utf-8"))
@@ -90,7 +90,7 @@ jobs:
                   source = f"{os.environ['PROJECT']}（{source}）"
               todo = "、".join(f"{name}（{t}）" for key, name, t, _ in pending if key in issue_keys)
               names = "」「".join(name for key, name, _, _ in pending if key in issue_keys)
-              text = "\n".join([source, "🙋 需要人工處理：" + todo, f"issue #{os.environ['NUM']} 貼上「{names}」", item["title"], item["html_url"]])
+              text = "\n".join([source, "🙋 需要人工處理：" + todo, f"issue #{os.environ['NUM']} 新增「{names}」", item["title"], item["html_url"]])
               req = urllib.request.Request(os.environ["WEBHOOK"], data=json.dumps({"content": text, "allowed_mentions": {"parse": []}}).encode(),
                                            headers={"Content-Type": "application/json", "User-Agent": "github-workflow-human-attention"})
               urllib.request.urlopen(req, timeout=20).read()

@@ -1,10 +1,10 @@
 # github-workflow：發 Discord 通知，第二行標明需不需要人工處理
 # 放在專案的 .github/workflows/discord-notify.yml，說明見 github-workflow 的 references/notifications.md
-#   - PR 貼上「審核完成」：審核結論＋目前的人工介入標籤（「待確認追蹤」「待合併」併在這則，不另外發）
+#   - PR 新增「審核完成」：審核結論＋目前的人工介入標籤（「待確認追蹤」「待合併」併在這則，不另外發）
 #     repo 有合併閘門（.github/workflows/merge-gate.yml）時，先等閘門判斷完（最多 3 分鐘）再發
-#   - issue 貼上「需協助」「待驗收」「需設計確認」：由 human-attention.yml 發（和留言一樣，同時貼的合成一則），這裡不發
+#   - issue 新增「需協助」「待驗收」「需設計確認」：由 human-attention.yml 發（和留言一樣，同時新增的合成一則），這裡不發
 #   - PR 由 GitHub 自動合併：「不需人工處理：已自動合併」（自動合併要用 MERGE_TOKEN 開，見 merge-gate.yml）
-#     貼「審核完成」時必要檢查已經全過、閘門直接合併的，併在審核完成那則（「已由 GitHub 合併」），不另外發
+#     新增「審核完成」時必要檢查已經全過、閘門直接合併的，併在審核完成那則（「已由 GitHub 合併」），不另外發
 # 每則：第一行「專案名稱（repo 名稱）」，第二行「🙋 需要人工處理：…」或「不需人工處理：…」，再來是事件、標題、連結
 # 專案名稱放在 repo 的 Actions 變數 PROJECT_NAME；沒設時只寫 repo 名稱
 # Webhook 網址放在 repo 的 Secret DISCORD_WEBHOOK_URL；沒設時這個 workflow 什麼都不做
@@ -80,7 +80,7 @@ jobs:
               conclusion = m.group(1).replace("**", "").strip() if m else "（沒有審查 comment）"
               by_loop = "自動審查（github-issue-loop）" in review
               pr = api(f"repos/{REPO}/pulls/{NUM}") or {}
-              # 有合併閘門時等它判斷完：開了自動合併、貼了「待合併」，或有「待確認追蹤」（閘門不判斷）；最多 3 分鐘
+              # 有合併閘門時等它判斷完：開了自動合併、新增了「待合併」，或有「待確認追蹤」（閘門不判斷）；最多 3 分鐘
               if conclusion.startswith("✅") and api(f"repos/{REPO}/contents/.github/workflows/merge-gate.yml") is not None:
                   for _ in range(12):
                       names = {l["name"] for l in pr.get("labels", [])}

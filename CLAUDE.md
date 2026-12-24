@@ -44,13 +44,13 @@
 
 github-issue-loop 在 Ella 的筆電上自動處理「Phase 1 · MVP」的「待處理」issue；設定在 `.claude/github-issue-loop.md`，啟動與停止見 `README.md`〈自動開發〉。規格、實作、測試、審查由不同的 agent 處理（`.claude/agents/`），指揮的工作階段不改程式、不按合併。
 
-- **合併邊界**：審查 ✅、必要檢查全過，而且不符合下面任一條時，由 GitHub 自動合併；符合的貼「待合併」等 Ella 合併（設定在 `.github/workflows/merge-gate.yml`，試跑期間自動合併關閉、一律等 Ella）
+- **合併邊界**：審查 ✅、必要檢查全過，而且不符合下面任一條時，由 GitHub 自動合併；符合的新增「待合併」等 Ella 合併（設定在 `.github/workflows/merge-gate.yml`，試跑期間自動合併關閉、一律等 Ella）
   - A 改到資料庫：`supabase/migrations/**`、`supabase/functions/**`（合併只部署前端，資料庫要另外 `db push --remote`）
   - B 改到設定與規則：`.github/`、`.claude/`、`CLAUDE.md`、`package.json`、`package-lock.json`、`vite.config.ts`
   - C 改到設計：`src/index.css`，或 issue、PR 有「需設計確認」
-  - D issue 或 PR 曾經貼過「需協助」
+  - D issue 或 PR 曾經新增過「需協助」
   - E 新增＋刪除超過 400 行（不算 `**/*.test.*`、`e2e/`、`docs/`）
   - F Epic 的第一張
 - **不自己補設計**：原型沒畫到的畫面或狀態、要新顏色或新樣式時標「需設計確認」；規格不清、驗收測試和 issue 對不上時切「需協助」，都寫明要 Ella 決定什麼
-- **驗收測試**：放 `e2e/acceptance/`（受保護路徑），由規格 agent 寫、Ella 確認；PR 改到時「受保護路徑」檢查會失敗，Ella 看過後在網頁貼「已確認受保護路徑」
+- **驗收測試**：放 `e2e/acceptance/`（受保護路徑），由規格 agent 寫、Ella 確認；PR 改到時「受保護路徑」檢查會失敗，Ella 看過後在 PR 右側的「Labels」新增「已確認受保護路徑」標籤
 - 需要 Ella 處理的 issue 與 PR 都在看板的「待人工處理」欄
