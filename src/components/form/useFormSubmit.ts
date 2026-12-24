@@ -1,4 +1,4 @@
-import { useRef, type FormEvent, type RefObject } from 'react'
+import { useRef, useState, type FormEvent, type RefObject } from 'react'
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form'
 import { useToast } from '@/components/toast/useToast'
 import { logError } from '@/lib/logError'
@@ -10,11 +10,15 @@ type UseFormSubmitOptions<TInput extends FieldValues, TOutput extends FieldValue
   submitLabel: string
   formRef: RefObject<HTMLFormElement | null>
   submitRef: RefObject<HTMLButtonElement | null>
+  /** 對不到欄位的錯誤改由 Form 顯示在表單內，不用提示卡 */
+  showErrorInForm: boolean
 }
+
+export type SubmitError = { title: string; description: string }
 
 /**
  * Form 的送出流程：擋重複送出、焦點先移到送出按鈕；
- * 對得到欄位的錯誤顯示在欄位下方並聚焦，其他錯誤記錄下來並顯示錯誤提示卡
+ * 對得到欄位的錯誤顯示在欄位下方並聚焦，其他錯誤記錄下來並顯示錯誤提示卡（或回傳 submitError 給 Form 顯示在表單內）
  */
 export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldValues>({
   form,
@@ -22,8 +26,10 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
   submitLabel,
   formRef,
   submitRef,
+  showErrorInForm,
 }: UseFormSubmitOptions<TInput, TOutput>) {
   const { show } = useToast()
+  const [submitError, setSubmitError] = useState<SubmitError | null>(null)
   // 不靠 render 當下的 isSubmitting：很快按兩次時兩次都可能讀到 false
   const isBusyRef = useRef(false)
 
@@ -60,10 +66,11 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
     }
   }
 
-  return async (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
     if (isBusyRef.current) return
     isBusyRef.current = true
+    setSubmitError(null)
     // 欄位停用前先把焦點移到送出按鈕，否則焦點會掉到 body
     submitRef.current?.focus()
     let hasFieldError = false
@@ -78,14 +85,17 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
       )(event)
     } catch (error) {
       logError('表單送出失敗', error)
-      show({
-        kind: 'err',
+      const message = {
         title: '無法儲存',
         description: `網路不穩或伺服器暫時沒有回應。你填的內容都還在，請再按一次${submitLabel}。`,
-      })
+      }
+      if (showErrorInForm) setSubmitError(message)
+      else show({ kind: 'err', ...message })
     } finally {
       isBusyRef.current = false
     }
     if (hasFieldError) focusFirstError()
   }
+
+  return { handleSubmit, submitError }
 }
