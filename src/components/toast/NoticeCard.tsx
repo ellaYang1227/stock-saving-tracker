@@ -42,7 +42,7 @@ export function NoticeCard({
       tabIndex={focusable ? -1 : undefined}
       aria-labelledby={focusable ? titleId : undefined}
       aria-describedby={focusable && description ? descriptionId : undefined}
-      className={`flex items-center gap-2 rounded-xl border bg-bg bg-linear-to-b from-surface-card to-surface-card pl-3 text-[13px] leading-normal ${shadow} ${color} ${compact ? 'py-1' : 'py-3'} pr-3`}
+      className={`flex items-center gap-2 rounded-xl border bg-bg bg-linear-to-b from-surface-card to-surface-card pl-3 text-[13px] leading-normal ${shadow} ${focusable ? 'outline-none' : ''} ${color} ${compact ? 'py-1' : 'py-3'} pr-3`}
     >
       <Icon className="size-[18px] shrink-0" />
       <div className="min-w-0 flex-1">
