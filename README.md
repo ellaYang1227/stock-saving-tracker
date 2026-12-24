@@ -107,8 +107,7 @@ stock-saving-tracker/
 │   ├── agents/                   # 自動開發的四個角色：規格、實作、測試、審查（見「自動開發」）
 │   ├── github-issue-loop.md      # 自動開發的設定
 │   └── settings.json             # 專案啟用的 Claude Code plugin
-├── .github/board-sync/           # 看板同步程式，原樣來自 github-workflow，不在這裡改
-├── .github/workflows/            # GitHub Actions（見「CI / CD 與部署」）
+├── .github/workflows/            # GitHub Actions；流程類的引用共用 workflow（見「CI / CD 與部署」）
 ├── docs/
 │   ├── code-review/              # PR 審查完整版（不進版控）
 │   ├── design/                   # 介面規則與 App 圖示原始檔
@@ -217,7 +216,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | 工作流程 | 觸發 | 做什麼 | 失敗時 |
 |---|---|---|---|
 | `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置、Vitest、Playwright（不含 `e2e/acceptance/`；失敗時報告存成 Artifact `playwright-report`）；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
-| `ci.yml`「驗收測試」 | PR、推送到 `main` | 只跑已完成的卡的驗收測試：`e2e/acceptance/issue-<編號>.spec.ts` 對應的 issue 已關閉，或是這個 PR「Closes」的那張；還沒做的卡的驗收測試先合併進 `main` 也不會擋別的 PR（失敗時報告存成 Artifact `acceptance-report`） | 不能合併 |
+| `ci.yml`「驗收測試」 | PR、推送到 `main` | 只跑已完成的卡的驗收測試：`e2e/acceptance/issue-<編號>.spec.ts` 對應的 issue 已關閉，或是這個 PR「Closes」的那張（讀 PR 現在的描述，補寫後重跑這個工作就會照新的挑）；還沒做的卡的驗收測試先合併進 `main` 也不會擋別的 PR（失敗時報告存成 Artifact `acceptance-report`） | 不能合併 |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |
@@ -225,8 +224,9 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | `merge-gate.yml` | PR 新增「審核完成」、移除「待確認追蹤」等；`ci`、`required-checks` 跑完時 | 合併閘門：符合〈自動開發〉的合併邊界就新增「待合併」，否則開 GitHub 自動合併；目前自動合併關閉，一律新增「待合併」。新增「已確認受保護路徑」標籤而且審查通過後，留言並通知 Discord，3 分鐘後自動合併，這段時間移除標籤就取消。合併後在 PR 留言並通知 Discord「已自動合併」 | 不影響合併 |
 | `human-attention.yml` | issue、PR 新增人工介入標籤 | 留言寫要做什麼、怎樣算處理完；issue 的「需協助」「待驗收」「需設計確認」通知 Discord | 不影響合併 |
 | `discord-notify.yml` | PR 新增「審核完成」、手動 | 通知 Discord，第一行標明需不需要人工處理；手動執行會發一則測試通知 | 不影響合併 |
-| `board-sync.yml` | issue 開關或標籤變動、`required-checks` 等三個 workflow 執行完、手動 | 把看板卡片移到標籤對應的欄位；在「待人工處理」時寫出原因。程式在 `.github/board-sync/`，兩個檔原樣來自 github-workflow，不在這裡改 | 不影響合併；換新的 `PROJECT_TOKEN` 後手動跑一次 |
+| `board-sync.yml` | issue 開關或標籤變動、`required-checks` 等三個 workflow 執行完、手動 | 把看板卡片移到標籤對應的欄位；在「待人工處理」時寫出原因。程式在共用 repo | 不影響合併；換新的 `PROJECT_TOKEN` 後手動跑一次 |
 
+- `required-checks.yml`、`merge-gate.yml`、`human-attention.yml`、`discord-notify.yml`、`board-sync.yml` 引用公開 repo [`ellaYang1227/github-workflows`](https://github.com/ellaYang1227/github-workflows) 的 `v1`：這裡只放觸發時機、權限與設定（`with:`），內容要在那裡改；那裡發新版後自動套用
 - `main` 有分支保護：`ci.yml` 的「lint 與建置」「資料庫權限測試」「驗收測試」，與 `required-checks.yml` 的「受保護路徑」「審查通過」沒過不能合併，管理員也一樣；不要求審核人數
 - **合併到 `main` 就自動部署正式站，沒有人工確認關卡**
 - 合併後分支自動刪除，受保護的分支不刪

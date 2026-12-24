@@ -152,3 +152,5 @@
 - 自動合併後 Discord 要通知「已自動合併」，合併後自動刪除分支，受保護的分支不刪（Ella，2026-12-24）。
 - 審查留言不列沒有要修正的分類；確認過程只留在本機的完整版（Ella，2026-12-24）。
 - 看板維持一張卡片：PR 有相關 issue 時只放 issue 的卡片，「待合併」「待確認追蹤」的 PR 留言與 Discord 通知寫出「看板上是 issue #<編號> 的卡片」（Ella，2026-12-24）。
+- 流程 workflow（必要檢查、合併閘門、通知、人工處理留言、看板同步）改成引用公開 repo `ellaYang1227/github-workflows` 的 `v1`：一般修正由那裡發版後自動套用，大改版發 `v2`、逐一開 PR 更新；每次發版都先問 Ella。規則在 github-workflow 0.17.0 的 `references/shared-workflows.md`（Ella，2026-12-24）。
+- 公開 repo 設成只有協作者能開 issue、發 PR；留言不限制，被洗版時再暫時限制（Ella，2026-12-24）。
