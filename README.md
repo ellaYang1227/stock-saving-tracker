@@ -214,7 +214,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | 工作流程 | 觸發 | 做什麼 | 失敗時 |
 |---|---|---|---|
 | `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、型別檢查與建置、Vitest、Playwright（不含 `e2e/acceptance/`；失敗時報告存成 Artifact `playwright-report`）；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
-| `ci.yml`「驗收測試」 | PR、推送到 `main` | 只跑已完成的卡的驗收測試：`e2e/acceptance/issue-<編號>.spec.ts` 對應的 issue 已關閉，或是這個 PR「Closes」的那張；還沒做的卡的驗收測試先合併進 `main` 也不會擋別的 PR（失敗時報告存成 Artifact `acceptance-report`） | 目前不擋合併（要不要列為必要檢查另外決定） |
+| `ci.yml`「驗收測試」 | PR、推送到 `main` | 只跑已完成的卡的驗收測試：`e2e/acceptance/issue-<編號>.spec.ts` 對應的 issue 已關閉，或是這個 PR「Closes」的那張；還沒做的卡的驗收測試先合併進 `main` 也不會擋別的 PR（失敗時報告存成 Artifact `acceptance-report`） | 不能合併 |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |
@@ -223,7 +223,7 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | `human-attention.yml` | issue、PR 貼上人工介入標籤 | 留言寫要做什麼、怎樣算處理完；issue 的「需協助」「待驗收」「需設計確認」通知 Discord | 不影響合併 |
 | `discord-notify.yml` | PR 貼「審核完成」、PR 自動合併 | 通知 Discord，第二行標明需不需要人工處理 | 不影響合併 |
 
-- `main` 有分支保護：`ci.yml` 的「lint 與建置」「資料庫權限測試」沒過不能合併，管理員也一樣；不要求審核人數
+- `main` 有分支保護：`ci.yml` 的「lint 與建置」「資料庫權限測試」「驗收測試」，與 `required-checks.yml` 的「受保護路徑」「審查通過」沒過不能合併，管理員也一樣；不要求審核人數
 - **合併到 `main` 就自動部署正式站，沒有人工確認關卡**
 - 資料庫 migration 與排程程式**不會**自動部署，合併後要自己執行 `db push --remote` 與 `functions deploy`（見「開發指令」）
 
