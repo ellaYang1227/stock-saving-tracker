@@ -4,6 +4,8 @@
 #   - 審查通過（commit status）：最新一則審查 comment 的標記 head 等於 PR 目前的 head、結論是 ✅、
 #     PR 有「審核完成」、沒有「待確認追蹤」才成功
 #   兩個都在 PR 的每個事件（開啟、新 commit、標籤變動、審查 comment）重算，標在 PR 目前的 head
+#   讀不到 PR、檔案或留言時（重試後）兩個都改成 pending，不沿用同一個 commit 先前的結果；重跑這個 workflow，或等下一個事件。
+#     連目前的 commit 都查不到、或寫不進 GitHub 時沒辦法更新，這個 workflow 會失敗，要重跑
 #   受保護路徑失敗時：新增「待合併」並留言列出檔案（每個 head 一次）；使用者看過後在 PR 右側的「Labels」新增「已確認受保護路徑」標籤就通過，
 #     也代表同意合併：merge-gate.yml 會先留言、等幾分鐘可以取消，審查與其他必要檢查全過時合併。
 #     PR 有新 commit 或重新開啟時自動移除這個標籤（確認的是舊內容）。loop 不新增這個標籤（切標籤腳本不接受）
@@ -119,16 +121,74 @@ jobs:
           EVENT: ${{ github.event_name }}
           EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          gh api "repos/$REPO/pulls/$NUM" > pr.json
-          gh api "repos/$REPO/pulls/$NUM/files?per_page=100" --paginate --slurp > files.json
-          gh api "repos/$REPO/issues/$NUM/comments?per_page=100" --paginate --slurp > comments.json
+          fetch() {
+            # 讀三次都失敗就不留檔案，由下面的程式把檢查收回成 pending；不能在這裡停，先前的結果會留著
+            out=$1; shift
+            for wait in 2 5 0; do
+              if gh api "$@" > "$out"; then return 0; fi
+              sleep "$wait"
+            done
+            rm -f "$out"
+          }
+          fetch pr.json "repos/$REPO/pulls/$NUM"
+          fetch files.json "repos/$REPO/pulls/$NUM/files?per_page=100" --paginate --slurp
+          fetch comments.json "repos/$REPO/issues/$NUM/comments?per_page=100" --paginate --slurp
           python3 - <<'PY'
-          import json, os, re, subprocess
-          pr = json.load(open("pr.json", encoding="utf-8"))
+          import json, os, re, subprocess, time
+          REPO, NUM = os.environ["REPO"], os.environ["NUM"]
+          RUN_URL = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{REPO}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
+
+          def load(name):
+              try:
+                  return json.load(open(name, encoding="utf-8"))
+              except (OSError, ValueError):
+                  return None
+
+          def post(context, state, desc, url):
+              # GitHub 的 status 說明不收 4 位元組的字元（例如 🔄），送了整筆會失敗，舊的結果會留著
+              desc = "".join(c for c in desc if ord(c) <= 0xFFFF).strip()
+              body = {"state": state, "context": context, "description": desc[:140], "target_url": url}
+              for wait in (2, 5, None):  # 寫不進去時，同一個 commit 先前的結果會留著，所以多試幾次
+                  r = subprocess.run(["gh", "api", f"repos/{os.environ['REPO']}/statuses/{head}", "-X", "POST", "--input", "-"],
+                                     input=json.dumps(body), text=True, capture_output=True)
+                  if r.returncode == 0:
+                      print(f"{context}：{state}（{desc}）")
+                      return
+                  if wait:
+                      time.sleep(wait)
+              raise SystemExit(f"寫不進「{context}」：{(r.stderr or '').strip()[:200]}")
+
+          failed = []  # 寫不進去的先記下，做完其他的再以失敗結束：一個檢查失敗時，另一個還是要更新
+
+          def try_post(*args):
+              try:
+                  post(*args)
+              except SystemExit as e:
+                  failed.append(str(e))
+
+          def give_up(what):
+              # 讀不到資料就不能判斷：先把兩個檢查都收回成 pending 再失敗，不然同一個 commit 先前的 success 會留著
+              for context in ("受保護路徑", "審查通過"):
+                  try_post(context, "pending", f"讀不到{what}，請重跑這個 workflow", RUN_URL)
+              raise SystemExit("；".join([f"讀不到{what}", *failed]))
+
+          pr = load("pr.json")
+          if pr is None:
+              # 讀不到 PR 時，head 用事件帶的；留言事件沒有帶，改讀 PR 的 ref
+              head = os.environ.get("EVENT_HEAD") or ""
+              if not head:
+                  for wait in (2, 5, 0):
+                      r = subprocess.run(["gh", "api", f"repos/{REPO}/git/ref/pull/{NUM}/head", "--jq", ".object.sha"], capture_output=True, text=True)
+                      head = r.stdout.strip() if r.returncode == 0 else ""
+                      if head:
+                          break
+                      time.sleep(wait)
+              if not head:
+                  raise SystemExit("讀不到 PR，也查不到目前的 commit，檢查結果沒有更新，請重跑這個 workflow")
+              give_up(" PR 的資料")
           if pr["state"] != "open":
               raise SystemExit(0)
           head = pr["head"]["sha"]
-          REPO, NUM = os.environ["REPO"], os.environ["NUM"]
           EVENT, ACTION = os.environ.get("EVENT"), os.environ.get("ACTION")
           # 只標在觸發這次的 head：PR 已經有更新的 commit 時不寫，交給那個 commit 的執行
           if EVENT == "pull_request_target" and os.environ.get("EVENT_HEAD") and os.environ["EVENT_HEAD"] != head:
@@ -136,7 +196,11 @@ jobs:
               raise SystemExit(0)
           OK_LABEL, HOLD = "已確認受保護路徑", {"name": "待合併", "color": "F5B7B1", "description": "審查通過，但符合合併閘門的排除條件，等使用者看過；新增「已確認受保護路徑」就會自動合併"}
           labels = {l["name"] for l in pr.get("labels", [])}
-          comments = [c for page in json.load(open("comments.json", encoding="utf-8")) for c in page]
+          files, comments = load("files.json"), load("comments.json")
+          if files is None or comments is None:
+              give_up(" PR 改到的檔案" if files is None else " PR 的留言")
+          files = [f for page in files for f in page]
+          comments = [c for page in comments for c in page]
           # 有標籤、而且 GitHub Actions 記下的確認 commit 就是目前的 head 才通過（label-sync 留的標記；別人留的同樣標記不算）
           ok_marker = f"<!-- github-workflow: pathok head={head} -->"
           confirmed = OK_LABEL in labels and any(
@@ -158,14 +222,6 @@ jobs:
               if not nums or get("contents/.github/board-sync/sync-project.py") is None:
                   return ""
               return "看板上是 " + "、".join(f"issue #{n}" for n in nums) + " 的卡片"
-
-          def post(context, state, desc, url):
-              # GitHub 的 status 說明不收 4 位元組的字元（例如 🔄），送了整筆會失敗，舊的結果會留著
-              desc = "".join(c for c in desc if ord(c) <= 0xFFFF).strip()
-              body = {"state": state, "context": context, "description": desc[:140], "target_url": url}
-              subprocess.run(["gh", "api", f"repos/{os.environ['REPO']}/statuses/{head}", "-X", "POST", "--input", "-"],
-                             input=json.dumps(body), text=True, check=True, capture_output=True)
-              print(f"{context}：{state}（{desc}）")
 
           # 受保護路徑
           def to_re(glob):
@@ -190,7 +246,6 @@ jobs:
           lines = [re.sub(r"^既有\s*[:：]\s*", EXISTING, g.strip()) for g in os.environ["PROTECTED_PATHS"].splitlines() if g.strip()]
           pats = [to_re(g) for g in lines if not g.startswith(EXISTING)]
           existing_pats = [to_re(g[len(EXISTING):]) for g in lines if g.startswith(EXISTING)]
-          files = [f for page in json.load(open("files.json", encoding="utf-8")) for f in page]
           bad = []
           for f in files:
               names = [f["filename"]] + ([f["previous_filename"]] if f.get("previous_filename") else [])
@@ -203,12 +258,11 @@ jobs:
                       bad.append(f"新增 .skip／.only：{f['filename']}")
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as s:
               s.write("## 受保護路徑\n\n" + ("\n".join(f"- {b}" for b in bad) if bad else "沒有改到受保護路徑，也沒有新增 .skip／.only") + "\n")
-          run_url = f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{os.environ['REPO']}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"
           if bad and confirmed:
-              post("受保護路徑", "success", f"使用者已確認受保護路徑（{len(bad)} 項）", run_url)
+              try_post("受保護路徑", "success", f"使用者已確認受保護路徑（{len(bad)} 項）", RUN_URL)
           elif bad:
               hint = "；有「已確認受保護路徑」但不是對目前的 commit 確認的，移除再新增一次" if OK_LABEL in labels else ""
-              post("受保護路徑", "failure", f"{bad[0]}（共 {len(bad)} 項）{hint}", run_url)
+              try_post("受保護路徑", "failure", f"{bad[0]}（共 {len(bad)} 項）{hint}", RUN_URL)
               marker = f"<!-- github-workflow: protected-paths head={head} -->"
               if not any(marker in (c.get("body") or "") and (c.get("user") or {}).get("login") == "github-actions[bot]" for c in comments):
                   if subprocess.run(["gh", "api", f"repos/{REPO}/labels/{HOLD['name']}"], capture_output=True).returncode != 0:
@@ -224,10 +278,12 @@ jobs:
                                     "看過上面的檔案沒問題，就在 PR 右側的「Labels」新增「已確認受保護路徑」標籤。審查是 ✅、必要檢查全過後會先倒數幾分鐘（移除標籤就取消）再**自動合併**，不用再按合併。之後有新的 commit，這個標籤會自動移除，要重新確認", "",
                                     "**什麼時候算完成**", "PR 合併或關閉後，「待合併」標籤會自動移除", "",
                                     "<!-- github-workflow: human-attention labels=merge -->", marker])
-                  subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/comments", "-X", "POST", "--input", "-"],
-                                 input=json.dumps({"body": text}), text=True, check=True, capture_output=True)
+                  r = subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/comments", "-X", "POST", "--input", "-"],
+                                     input=json.dumps({"body": text}), text=True, capture_output=True)
+                  if r.returncode != 0:
+                      failed.append(f"「待合併」的留言發不出去：{(r.stderr or '').strip()[:200]}")
           else:
-              post("受保護路徑", "success", "沒有改到受保護路徑", run_url)
+              try_post("受保護路徑", "success", "沒有改到受保護路徑", RUN_URL)
 
           # 審查通過
           _writer = {}
@@ -240,7 +296,7 @@ jobs:
                   if r.returncode != 0 and "HTTP 404" not in r.stderr:
                       # 先寫 pending 再失敗：不寫的話，同一個 commit 先前的 success 會留著
                       post("審查通過", "pending", "查不到審查者的權限，請重跑這個 workflow", pr["html_url"])
-                      raise SystemExit(f"查不到 {login} 的權限：{r.stderr.strip()[:200]}")
+                      raise SystemExit("；".join([f"查不到 {login} 的權限：{r.stderr.strip()[:200]}", *failed]))
                   _writer[login] = r.returncode == 0 and json.loads(r.stdout).get("permission") in ("admin", "write")
               return _writer.get(login, False)
 
@@ -266,5 +322,7 @@ jobs:
                   state, desc = "pending", "等審查流程新增「審核完成」"
               else:
                   state, desc = "success", conclusion
-          post("審查通過", state, desc, f"{pr['html_url']}#issuecomment-{reviews[-1]['id']}" if reviews else pr["html_url"])
+          try_post("審查通過", state, desc, f"{pr['html_url']}#issuecomment-{reviews[-1]['id']}" if reviews else pr["html_url"])
+          if failed:
+              raise SystemExit("；".join(failed))
           PY
