@@ -54,6 +54,7 @@ jobs:
     permissions:
       contents: read
       issues: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@v4
       # 只跑已完成的卡：e2e/acceptance/issue-<編號>.spec.ts 對應的 issue 已關閉，或是這個 PR「Closes」的那張
@@ -63,16 +64,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
-          PR_BODY: ${{ github.event.pull_request.body }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
-          closes=$(printf '%s' "$PR_BODY" | grep -oiE '(close[sd]?|fix(e[sd])?|resolve[sd]?) #[0-9]+' | grep -oE '[0-9]+' | sort -u | tr '\n' ' ' || true)
+          # 讀 PR 現在的描述：開好 PR 後才補 Closes 時，重跑這個工作就會照新的描述挑
+          PR_BODY=""
+          if [ -n "$PR" ]; then PR_BODY=$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""') || { echo "::error::讀不到 PR 描述，重跑一次"; exit 1; }; fi
+          closes=$(printf '%s' "$PR_BODY" | grep -oiE "(close[sd]?|fix(e[sd])?|resolve[sd]?):? +(#|https://github\.com/$REPO/issues/)[0-9]+" | grep -oE '[0-9]+$' | sort -u | tr '\n' ' ' || true)
           files=""
-          for f in e2e/acceptance/issue-*.spec.ts; do
+          for f in e2e/acceptance/*.spec.ts; do
             [ -e "$f" ] || continue
             n=$(basename "$f" .spec.ts); n=${n#issue-}
             # 檔名只接受 issue-<數字>.spec.ts：其他檔名不跑，也避免把檔名帶進指令
-            [[ $n =~ ^[0-9]+$ ]] || { echo "略過：$f（檔名不是 issue-<數字>.spec.ts）"; continue; }
-            state=$(gh api "repos/$REPO/issues/$n" --jq .state)
+            [[ $(basename "$f") =~ ^issue-[0-9]+\.spec\.ts$ ]] || { echo "::warning::略過 ${f//[^A-Za-z0-9._\/-]/?}：檔名不是 issue-<數字>.spec.ts"; continue; }
+            # 查不到就失敗，不當成還沒完成
+            state=$(gh api "repos/$REPO/issues/$n" --jq .state) || { echo "::error::查不到 issue #$n：確認檔名的編號，或重跑一次"; exit 1; }
             if [ "$state" = closed ] || [[ " $closes " == *" $n "* ]]; then files="$files $f"; fi
           done
           echo "要跑：${files:-（沒有）}"
