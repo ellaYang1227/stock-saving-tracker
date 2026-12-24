@@ -208,6 +208,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | `DISCORD_WEBHOOK_URL` | GitHub Secrets、Edge Function secrets | GitHub：排程失敗與 PR 狀態通知，沒設時不通知；Edge Function：每日檢查用，沒設時檢查回報失敗 |
 | `PROJECT_NAME` | GitHub Actions 變數；Edge Function secrets（選填） | Discord 通知第一行的專案名稱。GitHub 沒設時只寫 repo 名稱；每日檢查讀 Edge Function 那一處，沒設時用「存股小帳本」 |
 | `PROJECT_TOKEN` | GitHub Secrets | 標籤變動時同步 GitHub Project（看板）的卡片：classic token，只勾 `project`。沒設時略過，過期時 `board-sync` 會失敗、看板不會自動更新 |
+| `MERGE_TOKEN` | GitHub Secrets | 選填，自動合併用：fine-grained token，只選這個 repo，權限 Contents、Pull requests、Workflows 讀寫。沒設時，改到 `.github/workflows/` 的 PR 可能要自己合併；自動合併後不會跑 `main` 的 CI、不會發「已自動合併」通知、不會自動關閉 PR 寫的 issue |
 
 GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Function secrets 在 Supabase 網頁的 Edge Functions → Secrets；Vault 在 SQL Editor 用 `vault.create_secret` 建立。
 
@@ -221,9 +222,9 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |
 | `required-checks.yml` | PR 的每個事件、PR 上的留言 | 算「受保護路徑」（改到 `e2e/acceptance/`、`.github/workflows/`，或新增 `.skip(`、`.only(` 就失敗）與「審查通過」（有寫入權限的人發的最新審查是 ✅、對到目前的 commit） | 不能合併 |
-| `merge-gate.yml` | PR 新增「審核完成」、移除「待確認追蹤」等 | 合併閘門：符合〈自動開發〉的合併邊界就新增「待合併」，否則開 GitHub 自動合併；目前自動合併關閉，一律新增「待合併」。新增「已確認受保護路徑」標籤後，留言並通知 Discord，3 分鐘後自動合併，這段時間移除標籤就取消 | 不影響合併 |
+| `merge-gate.yml` | PR 新增「審核完成」、移除「待確認追蹤」等 | 合併閘門：符合〈自動開發〉的合併邊界就新增「待合併」，否則開 GitHub 自動合併；目前自動合併關閉，一律新增「待合併」。新增「已確認受保護路徑」標籤而且審查通過後，留言並通知 Discord，3 分鐘後自動合併，這段時間移除標籤就取消 | 不影響合併 |
 | `human-attention.yml` | issue、PR 新增人工介入標籤 | 留言寫要做什麼、怎樣算處理完；issue 的「需協助」「待驗收」「需設計確認」通知 Discord | 不影響合併 |
-| `discord-notify.yml` | PR 新增「審核完成」、PR 自動合併、手動 | 通知 Discord，第一行標明需不需要人工處理；手動執行會發一則測試通知 | 不影響合併 |
+| `discord-notify.yml` | PR 新增「審核完成」、PR 自動合併（有設 `MERGE_TOKEN` 時）、手動 | 通知 Discord，第一行標明需不需要人工處理；手動執行會發一則測試通知 | 不影響合併 |
 | `board-sync.yml` | issue 開關或標籤變動、`required-checks` 等三個 workflow 執行完、手動 | 把看板卡片移到標籤對應的欄位；在「待人工處理」時寫出原因。程式在 `.github/board-sync/`，兩個檔原樣來自 github-workflow，不在這裡改 | 不影響合併；換新的 `PROJECT_TOKEN` 後手動跑一次 |
 
 - `main` 有分支保護：`ci.yml` 的「lint 與建置」「資料庫權限測試」「驗收測試」，與 `required-checks.yml` 的「受保護路徑」「審查通過」沒過不能合併，管理員也一樣；不要求審核人數
@@ -271,7 +272,7 @@ github-issue-loop 在 Ella 的筆電上自動處理「Phase 1 · MVP」的「待
 
 - **啟動**：筆電插電、關掉睡眠（或在 Claude 桌面 app 開保持喚醒），在這個專案開 Claude Code，輸入 `/loop 10m /github-workflow:github-issue-loop`。第一次前先確認 github-workflow plugin 是 0.6.0 以上
 - **停止**：在那個工作階段說「停止 loop」，或關掉工作階段；做到一半的 issue 會停在原本的狀態，下次啟動時接著做
-- **要人處理的事**：看板的「待人工處理」欄，Discord 第二行寫「🙋 需要人工處理」的通知
+- **要人處理的事**：看板的「待人工處理」欄，Discord 第一行寫「🙋 需要人工處理」的通知
 
 ## 疑難排解
 
