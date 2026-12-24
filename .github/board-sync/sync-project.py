@@ -15,7 +15,7 @@
     開著、沒有狀態標籤：卡片在「待人工處理」時移到「待處理」，其他欄位不動
   - PR 不上看板，由它的 issue 代表。沒有相關 issue 的 PR 有人工介入標籤時，PR 自己放「待人工處理」；
     之後開著的照狀態標籤、合併或關閉的放「完成」
-  - 卡片在「待人工處理」時，文字欄位 project.human.reason 寫原因（例如「PR #60：待合併」），離開時清空；看板沒有這個欄位時自動建
+  - 卡片在「待人工處理」時，文字欄位 project.human.reason 寫原因（例如「PR #60「待合併」：照 PR 留言處理…」，下一步來自 project.human.next），離開時清空；看板沒有這個欄位時自動建
   - 看板上還沒有的卡片：開著而且有欄位可放的、或需要人工處理的才加
   - Status 沒有 human.column 時用 human.legacy；Status 沒有對應選項、已關閉的 Project、已封存的卡片不動
 
@@ -98,6 +98,7 @@ class Board:
         self.human = self.project["human"]
         by_key = {d["key"]: d["name"] for d in cfg["labels"] + cfg["flags"]}
         self.human_names = [by_key[k] for k in self.human["keys"]]
+        self.next = {by_key[k]: text for k, text in self.human.get("next", {}).items()}
         self.owner, self.name = repo.split("/")
         self.items = {}  # 編號 -> issue 或 PR（GitHub 的 issue 和 PR 共用編號）
 
@@ -107,6 +108,9 @@ class Board:
     def human_labels(self, item):
         have = self.names(item)
         return [n for n in self.human_names if n in have]
+
+    def reasons(self, ref, marks):
+        return [f"{ref}「{m}」" + (f"：{self.next[m]}" if m in self.next else "") for m in marks]
 
     def load(self, cards):
         """讀開著的 issue 與 PR、已關閉但要人處理的 issue、看板上的卡片、PR 提到的 issue。"""
@@ -138,15 +142,13 @@ class Board:
         is_open = item["state"] == "OPEN"
         why = []
         if item["kind"] == "issue":
-            own = self.human_labels(item)
-            if own:
-                why.append(f"issue #{number}：{'、'.join(own)}")
+            why += self.reasons(f"issue #{number}", self.human_labels(item))
             for n, nums in sorted(self.links.items()):
                 marks = self.human_labels(self.items[n])
                 if number in nums and marks and self.items[n]["state"] == "OPEN":
-                    why.append(f"PR #{n}：{'、'.join(marks)}")
+                    why += self.reasons(f"PR #{n}", marks)
         elif is_open and not self.links[number] and self.human_labels(item):
-            why.append(f"PR #{number}：{'、'.join(self.human_labels(item))}")
+            why += self.reasons(f"PR #{number}", self.human_labels(item))
         if why:
             return self.human["column"], "；".join(why)
         if item["kind"] == "pr" and current is None:

@@ -83,14 +83,14 @@
       "key": "merge",
       "name": "待合併",
       "color": "#F5B7B1",
-      "description": "審查通過，但符合合併閘門的排除條件，等使用者合併",
+      "description": "審查通過，但符合合併閘門的排除條件，等使用者看過；新增「已確認受保護路徑」就會自動合併",
       "kind": "pr"
     },
     {
       "key": "pathok",
       "name": "已確認受保護路徑",
       "color": "#AED6F1",
-      "description": "使用者看過這個 PR 改到的受保護路徑，「受保護路徑」檢查通過；有新 commit 時自動移除",
+      "description": "使用者看過並同意合併：倒數後自動合併，移除就取消；有新 commit 時自動移除",
       "kind": "pr",
       "manual": true
     }
@@ -190,7 +190,14 @@
         "design",
         "merge"
       ],
-      "note": "issue 本身、或它處理中（開著）的 PR 有 keys 裡任一個標籤時，issue 卡片放 column；PR 沒有相關 issue 時 PR 自己放 column；reason 是寫原因的文字欄位名稱；Project 還沒把舊欄位改名時用 legacy 裡的選項"
+      "next": {
+        "help": "看最新的「需協助」說明，決定怎麼處理",
+        "followup": "決定追蹤事項要不要開 issue",
+        "accept": "確認沒打勾的驗收條件",
+        "design": "看〈待確認〉，決定設計",
+        "merge": "照 PR 留言處理，通常是看過後新增「已確認受保護路徑」標籤"
+      },
+      "note": "next 是每個標籤的下一步，寫進「人工處理原因」；issue 本身、或它處理中（開著）的 PR 有 keys 裡任一個標籤時，issue 卡片放 column；PR 沒有相關 issue 時 PR 自己放 column；reason 是寫原因的文字欄位名稱；Project 還沒把舊欄位改名時用 legacy 裡的選項"
     }
   }
 }

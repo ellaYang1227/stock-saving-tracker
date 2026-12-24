@@ -5,6 +5,7 @@
 #     PR 有「審核完成」、沒有「待確認追蹤」才成功
 #   兩個都在 PR 的每個事件（開啟、新 commit、標籤變動、審查 comment）重算，標在 PR 目前的 head
 #   受保護路徑失敗時：新增「待合併」並留言列出檔案（每個 head 一次）；使用者看過後在 PR 右側的「Labels」新增「已確認受保護路徑」標籤就通過，
+#     也代表同意合併：merge-gate.yml 會先留言、等幾分鐘可以取消，審查與其他必要檢查全過時合併。
 #     PR 有新 commit 或重新開啟時自動移除這個標籤（確認的是舊內容）。loop 不新增這個標籤（切標籤腳本不接受）
 # 分支保護的必要檢查來源選「GitHub Actions」，不要選 Any source
 # 用 pull_request_target：跑的是目標分支上已合併的這份檔案，PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
@@ -52,24 +53,48 @@ jobs:
           NUM: ${{ github.event.pull_request.number }}
           ACTION: ${{ github.event.action }}
           EVENT_HEAD: ${{ github.event.pull_request.head.sha }}
+          SENDER: ${{ github.event.sender.login }}
         run: |
           python3 - <<'PY'
-          import json, os, subprocess
+          import json, os, subprocess, time
           REPO, NUM, ACTION, HEAD = (os.environ[k] for k in ("REPO", "NUM", "ACTION", "EVENT_HEAD"))
           OK_LABEL = "已確認受保護路徑"
-          if ACTION in ("synchronize", "reopened"):
-              # 有新 commit，或重新開啟（關閉期間可能推了 commit）：使用者確認的是舊內容，一律移除
+
+          def remove_label():
               r = subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/labels/{OK_LABEL}", "-X", "DELETE"], capture_output=True, text=True)
               out = r.stderr + r.stdout
               if r.returncode != 0 and "404" not in out and "Label does not exist" not in out:
                   raise SystemExit(f"移除不了「{OK_LABEL}」：{out.strip()}")
-              print(f"移除「{OK_LABEL}」（沒有時略過）")
-          else:
-              # 使用者新增標籤：由 GitHub Actions 留言記下當時的 commit，checks 只認這個標記
-              body = (f"已確認受保護路徑（commit `{HEAD[:7]}`）。之後有新 commit 或重新開啟，會自動移除標籤，需要重新確認。\n\n"
-                      f"<!-- github-workflow: pathok head={HEAD} -->")
+
+          def comment(body):
               subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/comments", "-X", "POST", "--input", "-"],
                              input=json.dumps({"body": body}), text=True, check=True, capture_output=True)
+
+          def sender_can_write():
+              # 和 merge-gate.yml 同一套：查實際權限，只認 admin、write（maintain 也回 write）
+              for wait in (2, 5, 0):
+                  r = subprocess.run(["gh", "api", f"repos/{REPO}/collaborators/{os.environ['SENDER']}/permission"], capture_output=True, text=True)
+                  if r.returncode == 0:
+                      return json.loads(r.stdout).get("permission") in ("admin", "write")
+                  if "HTTP 404" in r.stderr:
+                      return False
+                  time.sleep(wait)
+              raise SystemExit(f"查不到新增標籤的人的權限，不算確認；請重跑這個 workflow：{r.stderr.strip()[:200]}")
+
+          if ACTION in ("synchronize", "reopened"):
+              # 有新 commit，或重新開啟（關閉期間可能推了 commit）：使用者確認的是舊內容，一律移除
+              remove_label()
+              print(f"移除「{OK_LABEL}」（沒有時略過）")
+          elif not sender_can_write():
+              remove_label()
+              comment("## 已移除「已確認受保護路徑」標籤\n\n**發生什麼事**\n新增這個標籤的人沒有 repo 的寫入權限，不算確認\n\n**下一步**\n請有寫入權限的人看過後，再新增這個標籤")
+              print("新增的人沒有寫入權限，不算確認")
+          else:
+              # 使用者新增標籤：由 GitHub Actions 留言記下當時的 commit，checks 只認這個標記
+              body = (f"## 已確認受保護路徑\n\n**發生什麼事**\n新增了「已確認受保護路徑」標籤，確認的是 commit `{HEAD[:7]}`\n\n"
+                      "**下一步**\n- 不用做什麼。審查是 ✅ 時，會先留言倒數再自動合併\n- 要取消就移除這個標籤；有新的 commit 或重新開啟 PR 時會自動移除，要重新確認\n\n"
+                      f"<!-- github-workflow: pathok head={HEAD} -->")
+              comment(body)
               print(f"記下確認的 commit {HEAD[:7]}")
           PY
 
@@ -109,7 +134,7 @@ jobs:
           if EVENT == "pull_request_target" and os.environ.get("EVENT_HEAD") and os.environ["EVENT_HEAD"] != head:
               print("PR 已經有更新的 commit，這次不寫 status")
               raise SystemExit(0)
-          OK_LABEL, HOLD = "已確認受保護路徑", {"name": "待合併", "color": "F5B7B1", "description": "審查通過，但符合合併閘門的排除條件，等使用者合併"}
+          OK_LABEL, HOLD = "已確認受保護路徑", {"name": "待合併", "color": "F5B7B1", "description": "審查通過，但符合合併閘門的排除條件，等使用者看過；新增「已確認受保護路徑」就會自動合併"}
           labels = {l["name"] for l in pr.get("labels", [])}
           comments = [c for page in json.load(open("comments.json", encoding="utf-8")) for c in page]
           # 有標籤、而且 GitHub Actions 記下的確認 commit 就是目前的 head 才通過（label-sync 留的標記；別人留的同樣標記不算）
@@ -174,10 +199,12 @@ jobs:
                   if HOLD["name"] not in labels:
                       subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/labels", "-X", "POST", "--input", "-"],
                                      input=json.dumps({"labels": [HOLD["name"]]}), text=True, capture_output=True)
-                  text = "\n".join(["## 🙋 需要人工處理", "", "**待合併**",
-                                    "- 要做什麼：這個 PR 改到受保護路徑（或新增 .skip／.only），GitHub 會擋下合併。請先看過下列檔案，沒問題就在 PR 右側的「Labels」新增「已確認受保護路徑」標籤，「受保護路徑」檢查就會通過。之後如果再推新的 commit，這個標籤會自動移除，需要重新確認。",
-                                    *[f"  - {b}" for b in bad[:30]],
-                                    "- 解除條件：PR 合併或關閉時自動移除", "",
+                  text = "\n".join(["## 🙋 需要人工處理", "", "**發生什麼事**",
+                                    *([f"這個 PR 新增了「待合併」標籤，要你看過才能合併。原因：{bad[0]}"] if len(bad) == 1 else
+                                      ["這個 PR 新增了「待合併」標籤，要你看過才能合併。原因：", *[f"- {b}" for b in bad[:30]]]), *([f"- 另外 {len(bad) - 30} 項"] if len(bad) > 30 else []), "",
+                                    "**下一步**",
+                                    "看過上面的檔案沒問題，就在 PR 右側的「Labels」新增「已確認受保護路徑」標籤。審查是 ✅、必要檢查全過後會先倒數幾分鐘（移除標籤就取消）再**自動合併**，不用再按合併。之後有新的 commit，這個標籤會自動移除，要重新確認", "",
+                                    "**什麼時候算完成**", "PR 合併或關閉後，「待合併」標籤會自動移除", "",
                                     "<!-- github-workflow: human-attention labels=merge -->", marker])
                   subprocess.run(["gh", "api", f"repos/{REPO}/issues/{NUM}/comments", "-X", "POST", "--input", "-"],
                                  input=json.dumps({"body": text}), text=True, check=True, capture_output=True)

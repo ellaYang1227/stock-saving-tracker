@@ -1,7 +1,7 @@
 # github-workflow：新增人工介入標籤時留言寫要做什麼
 # 放在專案的 .github/workflows/human-attention.yml，說明見 github-workflow 的 references/status-labels.md〈人工介入標籤〉
 #   - issue 或 PR 新增「需協助」「待驗收」「需設計確認」「待確認追蹤」「待合併」時，在那張 issue 或 PR 發一則留言：
-#     每個標籤一段，寫要做什麼與解除條件
+#     寫發生什麼事、下一步、什麼時候算完成
 #   - 30 秒內新增兩個以上時合成一則（同一張 issue 或 PR 的事件排隊執行，先跑的那次把一起新增的都寫進去）
 #   - 已經留過言的標籤不重複留；移除又新增才再留。網頁上手動新增的也算
 #   - GitHub Actions 用 GITHUB_TOKEN 新增的標籤不會觸發這裡：合併閘門（merge-gate.yml）新增「待合併」時自己用同一個格式留言
@@ -23,6 +23,8 @@ permissions:
 concurrency:
   group: human-attention-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
+  # 預設只留一個排隊中的執行：同時新增別的標籤時，要留言的那次可能被取代
+  queue: max
 
 jobs:
   comment:
@@ -46,51 +48,74 @@ jobs:
           python3 - <<'PY'
           import json, os, re, subprocess, urllib.request
           # 順序就是留言裡的段落順序；key 和 github-workflow 的 status-labels.json 相同
+          # 每列：key、標籤、下一步（留言，寫細節）、什麼時候算完成、下一步（Discord，只寫結論；和 status-labels.json 的 project.human.next 相同）
           GUIDE = [
-              ("help", "需協助", "看這張 issue 最新的「需協助」說明，決定怎麼處理（補規格、改設定，或自己接手）",
-               "問題解決後切回原本的狀態；要讓 loop 重新領取就切回「待處理」"),
-              ("design", "需設計確認", "確認規格或原型沒寫到的畫面、要新增的顏色或元件樣式（看 issue〈待確認〉）",
-               "確認的結果寫進〈已確認〉後，在右側的「Labels」移除「需設計確認」標籤，或請 Claude 移除"),
-              ("followup", "待確認追蹤", "看最新一則審查 comment 的追蹤事項，逐項決定要不要開 issue",
-               "每一項都決定好（開好 issue 或確認不開）後，在右側的「Labels」移除「待確認追蹤」標籤，或請 Claude 移除；移除後才會合併"),
-              ("merge", "待合併", "這個 PR 符合合併閘門的排除條件，GitHub 不會自動合併；看過後自己合併（原因見合併閘門的留言）",
-               "PR 合併或關閉時自動移除"),
-              ("accept", "待驗收", "照 issue 沒打勾的驗收條件回頭確認（條件後面註記了原因與預計時間）",
-               "驗收條件全部打勾後，在右側的「Labels」移除「待驗收」標籤，或請 Claude 處理（例如說「#<編號> 驗完了」）"),
+              ("help", "需協助", "看這張 issue 最新的「需協助」說明，決定怎麼處理：補規格、改設定，或自己接手",
+               "問題解決後切回原本的狀態標籤；要讓 loop 重新領取，就切成「待處理」",
+               "看最新的「需協助」說明，決定怎麼處理"),
+              ("design", "需設計確認", "看 issue 的〈待確認〉，決定規格或原型沒寫到的畫面、要新增的顏色或元件樣式",
+               "決定的結果寫進〈已確認〉後，在右側的「Labels」移除「需設計確認」標籤，或請 Claude 移除",
+               "看〈待確認〉，決定設計"),
+              ("followup", "待確認追蹤", "看最新一則審查留言的追蹤事項，逐項決定要不要開 issue",
+               "每一項都決定後，在右側的「Labels」移除「待確認追蹤」標籤，或請 Claude 移除；移除後才會合併",
+               "決定追蹤事項要不要開 issue"),
+              ("merge", "待合併", "看合併閘門留言寫的原因與改到的檔案。沒問題就在 PR 右側的「Labels」新增「已確認受保護路徑」標籤，會先倒數幾分鐘（移除標籤就取消）再自動合併",
+               "PR 合併或關閉後，標籤會自動移除",
+               "照 PR 留言處理，通常是看過後新增「已確認受保護路徑」標籤"),
+              ("accept", "待驗收", "照 issue 沒打勾的驗收條件逐項確認（條件後面寫了原因與預計時間）",
+               "全部打勾後，在右側的「Labels」移除「待驗收」標籤，或請 Claude 處理（例如說「#<編號> 驗完了」）",
+               "確認沒打勾的驗收條件"),
           ]
           MARK = re.compile(r"<!-- github-workflow: human-attention labels=([a-z,]+) -->")
+          def notice(need, what, todo, ref, title, link):
+              # Discord 只寫結論與下一步，細節放在 issue、PR 的留言（references/messages.md〈版型樣板〉；三個 workflow 的這段要一樣）
+              source = os.environ["REPO"].split("/", 1)[1]
+              if os.environ.get("PROJECT"):
+                  source = f"{os.environ['PROJECT']}（{source}）"
+              head = "🙋 需要人工處理" if need else "✅ 不需人工處理"
+              rows = [f"**{source}**｜{head}", "", f"**{ref}　{title}**", what]
+              if len(todo) == 1:
+                  rows += ["", f"**下一步**：{todo[0]}"]
+              elif todo:
+                  rows += ["", "**下一步**", *[f"- {x}" for x in todo]]
+              # 網址用 < > 包起來，不顯示預覽圖
+              return "\n".join(rows + ["", f"<{link}>"])
+
           item = json.load(open("item.json", encoding="utf-8"))
           events = [e for page in json.load(open("events.json", encoding="utf-8")) for e in page]
           comments = [c for page in json.load(open("comments.json", encoding="utf-8")) for c in page]
           present = {l["name"] for l in item.get("labels", [])}
           pending = []
-          for key, name, todo, done in GUIDE:
+          for key, name, todo, done, short in GUIDE:
               if name not in present:
                   continue
               labeled = max((e["created_at"] for e in events if e.get("event") == "labeled" and (e.get("label") or {}).get("name") == name), default="")
               told = max((c["created_at"] for c in comments if (c.get("user") or {}).get("login") == "github-actions[bot]"
                           for m in MARK.finditer(c.get("body") or "") if key in m.group(1).split(",")), default="")
               if labeled and labeled > told:
-                  pending.append((key, name, todo, done))
+                  pending.append((key, name, todo, done, short))
           if not pending:
               print("都已經留過言了")
               raise SystemExit(0)
-          parts = ["## 🙋 需要人工處理", ""]
-          for key, name, todo, done in pending:
-              parts += [f"**{name}**", f"- 要做什麼：{todo}", f"- 解除條件：{done}", ""]
+          def rows(items):
+              # 一項接一行，兩項以上條列並標明是哪個標籤
+              return [items[0][1]] if len(items) == 1 else [f"- **{n}**：{x}" for n, x in items]
+          kind = "PR" if item.get("pull_request") else "issue"
+          names = "」「".join(p[1] for p in pending)
+          parts = ["## 🙋 需要人工處理", "", "**發生什麼事**", f"這{'個 PR' if kind == 'PR' else '張 issue'} 新增了「{names}」標籤", "",
+                   "**下一步**", *rows([(p[1], p[2]) for p in pending]), "",
+                   "**什麼時候算完成**", *rows([(p[1], p[3].replace("<編號>", os.environ["NUM"])) for p in pending]), ""]
           parts.append(f"<!-- github-workflow: human-attention labels={','.join(p[0] for p in pending)} -->")
           subprocess.run(["gh", "api", f"repos/{os.environ['REPO']}/issues/{os.environ['NUM']}/comments", "-X", "POST", "--input", "-"],
                          input=json.dumps({"body": "\n".join(parts)}), text=True, check=True, capture_output=True)
           print("已留言：" + "、".join(p[1] for p in pending))
-          # Discord：issue 的標籤合成一則（第二行標明需要人工處理）
+          # Discord：issue 的標籤合成一則
           issue_keys = {"help", "design", "accept"}
           if os.environ.get("WEBHOOK") and not item.get("pull_request") and any(p[0] in issue_keys for p in pending):
-              source = os.environ["REPO"].split("/", 1)[1]
-              if os.environ.get("PROJECT"):
-                  source = f"{os.environ['PROJECT']}（{source}）"
-              todo = "、".join(f"{name}（{t}）" for key, name, t, _ in pending if key in issue_keys)
-              names = "」「".join(name for key, name, _, _ in pending if key in issue_keys)
-              text = "\n".join([source, "🙋 需要人工處理：" + todo, f"issue #{os.environ['NUM']} 新增「{names}」", item["title"], item["html_url"]])
+              mine = [p for p in pending if p[0] in issue_keys]
+              todo = [p[4] for p in mine] if len(mine) == 1 else [f"{p[1]}：{p[4]}" for p in mine]
+              text = notice(True, "新增了「" + "」「".join(p[1] for p in mine) + "」標籤", todo,
+                            f"issue #{os.environ['NUM']}", item["title"], item["html_url"])
               req = urllib.request.Request(os.environ["WEBHOOK"], data=json.dumps({"content": text, "allowed_mentions": {"parse": []}}).encode(),
                                            headers={"Content-Type": "application/json", "User-Agent": "github-workflow-human-attention"})
               urllib.request.urlopen(req, timeout=20).read()

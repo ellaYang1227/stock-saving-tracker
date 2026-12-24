@@ -221,9 +221,9 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |
 | `required-checks.yml` | PR 的每個事件、PR 上的留言 | 算「受保護路徑」（改到 `e2e/acceptance/`、`.github/workflows/`，或新增 `.skip(`、`.only(` 就失敗）與「審查通過」（有寫入權限的人發的最新審查是 ✅、對到目前的 commit） | 不能合併 |
-| `merge-gate.yml` | PR 新增「審核完成」、移除「待確認追蹤」等 | 合併閘門：符合〈自動開發〉的合併邊界就新增「待合併」，否則開 GitHub 自動合併；目前自動合併關閉，一律新增「待合併」 | 不影響合併 |
+| `merge-gate.yml` | PR 新增「審核完成」、移除「待確認追蹤」等 | 合併閘門：符合〈自動開發〉的合併邊界就新增「待合併」，否則開 GitHub 自動合併；目前自動合併關閉，一律新增「待合併」。新增「已確認受保護路徑」標籤後，留言並通知 Discord，3 分鐘後自動合併，這段時間移除標籤就取消 | 不影響合併 |
 | `human-attention.yml` | issue、PR 新增人工介入標籤 | 留言寫要做什麼、怎樣算處理完；issue 的「需協助」「待驗收」「需設計確認」通知 Discord | 不影響合併 |
-| `discord-notify.yml` | PR 新增「審核完成」、PR 自動合併 | 通知 Discord，第二行標明需不需要人工處理 | 不影響合併 |
+| `discord-notify.yml` | PR 新增「審核完成」、PR 自動合併、手動 | 通知 Discord，第一行標明需不需要人工處理；手動執行會發一則測試通知 | 不影響合併 |
 | `board-sync.yml` | issue 開關或標籤變動、`required-checks` 等三個 workflow 執行完、手動 | 把看板卡片移到標籤對應的欄位；在「待人工處理」時寫出原因。程式在 `.github/board-sync/`，兩個檔原樣來自 github-workflow，不在這裡改 | 不影響合併；換新的 `PROJECT_TOKEN` 後手動跑一次 |
 
 - `main` 有分支保護：`ci.yml` 的「lint 與建置」「資料庫權限測試」「驗收測試」，與 `required-checks.yml` 的「受保護路徑」「審查通過」沒過不能合併，管理員也一樣；不要求審核人數

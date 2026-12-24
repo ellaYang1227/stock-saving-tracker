@@ -146,3 +146,5 @@
 - 規範、範本、標籤、看板、workflow 的修改都要同步更新到 ellayang-claude-toolkit，還沒更新的在那裡開 issue 追蹤（Ella，2026-12-24）。
 - 標籤的用詞統一寫「新增」「移除」，不寫「貼上」「拿掉」，和 GitHub 上的操作一樣；規則在 github-workflow 0.9.2 的 `references/status-labels.md`〈標籤的用詞〉（Ella，2026-12-24）。
 - 看板：標籤一變動就由 GitHub Actions 同步（Secret `PROJECT_TOKEN`）；沒有相關 issue 的 PR 有人工介入標籤時，PR 自己放「待人工處理」；卡片的「人工處理原因」寫出是哪一張的哪個標籤。規則在 github-workflow 0.10.0 的 `references/status-labels.md`〈看板自動同步〉（Ella，2026-12-24）。
+- 合併：Ella 在 PR 新增「已確認受保護路徑」標籤就是同意合併，一律自動合併（自動合併關閉時也是）；先留言並通知 Discord，倒數 3 分鐘，這段時間移除標籤就取消（Ella，2026-12-24）。
+- 看板、issue、PR、Discord 的文字都要寫清楚發生什麼事、下一步做什麼；兩項以上用條列；Discord 只寫結論，細節留在 issue、PR，不顯示 GitHub 預覽圖。原則與版型在 github-workflow 0.11.0 的 `references/messages.md`（Ella，2026-12-24）。
