@@ -1,6 +1,7 @@
 import { useContext, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/Button'
-import { AlertCircleIcon, CheckCircleIcon, CloseIcon, InfoCircleIcon } from '@/components/ui/Icons'
+import { CloseIcon } from '@/components/ui/Icons'
+import { NoticeCard } from '@/components/toast/NoticeCard'
 import { ToastAnnouncementContext, ToastListContext, type Toast } from '@/components/toast/toastContext'
 import { useToast } from '@/components/toast/useToast'
 
@@ -47,20 +48,11 @@ function ToastCard({ toast }: { toast: Toast }) {
     return () => window.clearTimeout(timer)
   }, [id, sticky, dismiss, toast])
 
-  const Icon = isError ? AlertCircleIcon : kind === 'ok' ? CheckCircleIcon : InfoCircleIcon
   // 帶按鈕只有標題時上下 4px，其餘 12px；× 的負邊距等於上下內距，可點範圍 44px 不撐高卡片
   const isCompact = action !== undefined && description === undefined
-  const color = isError ? 'border-up text-up' : 'border-acc text-acc'
 
   return (
-    <div
-      className={`flex items-center gap-2 rounded-xl border bg-bg bg-linear-to-b from-surface-card to-surface-card pl-3 text-[13px] leading-normal shadow-[0_8px_24px_rgb(0_0_0/20%)] ${color} ${isCompact ? 'py-1' : 'py-3'} pr-3`}
-    >
-      <Icon className="size-[18px] shrink-0" />
-      <div className="min-w-0 flex-1">
-        <b className="block text-sm leading-normal">{title}</b>
-        {description && <span className="block text-ink">{description}</span>}
-      </div>
+    <NoticeCard kind={kind} title={title} description={description} compact={isCompact} floating>
       {action && (
         <Button
           ref={actionRef}
@@ -88,6 +80,6 @@ function ToastCard({ toast }: { toast: Toast }) {
           <CloseIcon className="size-3.5" />
         </button>
       )}
-    </div>
+    </NoticeCard>
   )
 }
