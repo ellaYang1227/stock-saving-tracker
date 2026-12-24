@@ -49,7 +49,7 @@ jobs:
           GUIDE = [
               ("help", "需協助", "看這張 issue 最新的「需協助」說明，決定怎麼處理（補規格、改設定，或自己接手）",
                "問題解決後切回原本的狀態；要讓 loop 重新領取就切回「待處理」"),
-              ("design", "需設計確認", "確認原型沒畫到的畫面、要新增的顏色或元件樣式（看 issue〈待確認〉）",
+              ("design", "需設計確認", "確認規格或原型沒寫到的畫面、要新增的顏色或元件樣式（看 issue〈待確認〉）",
                "確認的結果寫進〈已確認〉後拿掉"),
               ("followup", "待確認追蹤", "看最新一則審查 comment 的追蹤事項，逐項決定要不要開 issue",
                "每一項都決定好（開好 issue 或確認不開）後拿掉；拿掉後才會合併"),
@@ -68,7 +68,8 @@ jobs:
               if name not in present:
                   continue
               labeled = max((e["created_at"] for e in events if e.get("event") == "labeled" and (e.get("label") or {}).get("name") == name), default="")
-              told = max((c["created_at"] for c in comments for m in MARK.finditer(c.get("body") or "") if key in m.group(1).split(",")), default="")
+              told = max((c["created_at"] for c in comments if (c.get("user") or {}).get("login") == "github-actions[bot]"
+                          for m in MARK.finditer(c.get("body") or "") if key in m.group(1).split(",")), default="")
               if labeled and labeled > told:
                   pending.append((key, name, todo, done))
           if not pending:

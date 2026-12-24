@@ -102,8 +102,8 @@
 - [x] AC3 `.claude/github-issue-loop.md` 照〈規則或規格〉填好；四個角色的 agent 定義各有不同顏色，測試、審查 agent 沒有寫檔工具
 - [x] AC4 CLAUDE.md 寫明 loop 的對外動作例外、合併邊界 A～F、遇到原型沒畫或規格不清時的處理
 - [x] AC5 README 寫明測試指令與 loop 在筆電的啟動、停止
-- [ ] AC6 試跑：至少一張 issue 由 loop 從「待處理」走到 ✅ 可合併（自動合併關閉），實作、測試、審查由三個不同的 agent 處理（未驗證：要在筆電啟動 loop 試跑；預計筆電的 github-workflow 更新到 0.6.0 以上後確認）
-- [ ] AC7 toolkit 0.6.0 後：「受保護路徑」「審查通過」是 main 的必要檢查，合併閘門依 A～F 開自動合併或加「待合併」（部分驗證：「受保護路徑」「審查通過」已加進 main 的必要檢查、來源 GitHub Actions，並開啟 Allow auto-merge（2026-12-23）；合併閘門的行為未驗證，預計用 AC6 試跑的 PR 確認。受保護路徑「既有：supabase/migrations/」要等 https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/14（github-repo-init 套用完整規範，github-workflow 0.7.0）合併、更新 `required-checks.yml` 後才生效，屆時開一個改既有 migration 的 PR 確認會被擋）
+- [x] AC6 試跑：至少一張 issue 由 loop 從「待處理」走到 ✅ 可合併（自動合併關閉），實作、測試、審查由三個不同的 agent 處理（2026-12-24 用 #50 試跑通過，PR：https://github.com/ellaYang1227/stock-saving-tracker/pull/59）
+- [ ] AC7 toolkit 0.6.0 後：「受保護路徑」「審查通過」是 main 的必要檢查，合併閘門依 A～F 開自動合併或加「待合併」（部分驗證：「受保護路徑」「審查通過」已加進 main 的必要檢查、來源 GitHub Actions，並開啟 Allow auto-merge（2026-12-23）；合併閘門的行為未驗證，預計用 AC6 試跑的 PR 確認。`required-checks.yml`、`merge-gate.yml` 已更新為 github-workflow 0.7.0（PR #55，2026-12-23）；公開 repo 要有 Actions 事件政策才會跑 `pull_request_target`，已加（2026-12-23）；PR #55 實際驗到「受保護路徑」擋下 `.github/workflows/` 的修改、貼「已確認受保護路徑」後放行。「既有：supabase/migrations/」已用測試 PR 驗證：改既有 migration 被擋並貼「待合併」（PR #56），只新增 migration 通過（PR #57），兩個都已關閉未合併（2026-12-23）。2026-12-24 用 AC6 試跑的 PR（https://github.com/ellaYang1227/stock-saving-tracker/pull/59）確認：審查通過後閘門貼「待合併」，原因是「自動合併」關閉，這個 PR 沒有符合 A～F 任一條。還沒驗證：符合 A～F 時攔下、不符合時由 GitHub 自動合併；預計第一個符合 A～F 的 PR、開啟自動合併後各確認一次）
 
 **共同**
 

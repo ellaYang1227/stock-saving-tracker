@@ -30,7 +30,7 @@
   - supabase secrets set
   - 任何帶 --remote 或連正式 Supabase 專案的指令
   - 用 gh api 改 repo 設定（分支保護、自動合併、Secrets、Variables）
-- 實作說明：照 CLAUDE.md；需要登入、資料庫的測試連本機 Supabase（npx supabase start），不連正式專案；已套用的 migration 不改（受保護路徑「既有：supabase/migrations/」只擋修改，新增可以，`required-checks.yml` 已是 github-workflow 0.7.0 版；改到 migration 的 PR 另外由合併閘門 A 交給 Ella）
+- 實作說明：照 CLAUDE.md；需要登入、資料庫的測試連本機 Supabase（npx supabase start），不連正式專案；已套用的 migration 不改（受保護路徑「既有：supabase/migrations/」只擋修改，新增可以，`required-checks.yml` 已是 github-workflow 0.9.1 版；改到 migration 的 PR 另外由合併閘門 A 交給 Ella）
 - 實測（審查的待實測項目）：
   - 啟動：npm run dev -- --port 5174 --strictPort
   - 網址：http://localhost:5174

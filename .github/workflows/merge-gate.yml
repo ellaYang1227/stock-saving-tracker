@@ -9,7 +9,7 @@
 #   - 「自動合併」設定是關閉時也要放這個檔：一律貼「待合併」，等人合併的 PR 才會進看板「待人工處理」
 # 用 pull_request_target：跑的是目標分支上已合併的這份檔案，PR 改了這個檔也不會生效（不 checkout PR 的程式，所以安全）
 # 注意：用 GITHUB_TOKEN 開的自動合併，合併後不會觸發其他 workflow（GitHub 的限制：GITHUB_TOKEN 造成的事件不再觸發 workflow），
-#   Discord「已自動合併」、合併到目標分支後的 CI 都不會跑。要它們照常跑，建 fine-grained token（這個 repo 的 Contents、
+#   Discord「已自動合併」、合併到目標分支後的 CI 都不會跑，PR 寫的 Closes issue 也不會自動關閉（loop 的〈合併後收尾〉會關）。要它們照常跑，建 fine-grained token（這個 repo 的 Contents、
 #   Pull requests 讀寫）存成 repo Secret MERGE_TOKEN；沒設時用 GITHUB_TOKEN
 name: merge-gate
 
@@ -124,6 +124,18 @@ jobs:
           def comment(text):
               api(f"repos/{REPO}/issues/{NUM}/comments", {"body": text}, "POST")
 
+          _writer = {}
+
+          def can_write(user):
+              # 公開 repo 任何人都能留言、組織成員不一定有寫入權限：查實際權限，只認 admin、write（maintain 也回 write）
+              login = (user or {}).get("login") or ""
+              if login and login not in _writer:
+                  r = subprocess.run(["gh", "api", f"repos/{REPO}/collaborators/{login}/permission"], capture_output=True, text=True)
+                  if r.returncode != 0 and "HTTP 404" not in r.stderr:
+                      raise SystemExit(f"查不到 {login} 的權限，先不判斷：{r.stderr.strip()[:200]}")
+                  _writer[login] = r.returncode == 0 and json.loads(r.stdout).get("permission") in ("admin", "write")
+              return _writer.get(login, False)
+
           pr = api(f"repos/{REPO}/pulls/{NUM}")
           labels = {l["name"] for l in pr.get("labels", [])}
           has_label = LABEL["name"] in labels
@@ -134,21 +146,25 @@ jobs:
                   print("PR 已關閉，拿掉「待合併」")
               raise SystemExit(0)
 
-          # 只在審查通過的 PR 上判斷（「審查通過」必要檢查的同一套條件）
-          comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", paginate=True)
-          reviews = [c for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")]
-          ok = False
-          if reviews and "審核完成" in labels and "待確認追蹤" not in labels:
-              body = reviews[-1]["body"].replace("\r", "")
-              head = re.search(r"<!-- git-mr-review: base=\S+ head=([0-9a-f]+) -->", body)
-              concl = re.search(r"^## 審核結論\s*\n+(.+)$", body, flags=re.M)
-              ok = bool(head and head.group(1) == pr["head"]["sha"] and concl and concl.group(1).replace("**", "").strip().startswith("✅"))
+          # 放在讀留言、查權限之前：後面的步驟失敗時，自動合併也已經關掉
           auto_on = pr.get("auto_merge") is not None
           token = os.environ.get("MERGE_TOKEN") or os.environ["GH_TOKEN"]
           if ACTION == "synchronize" and auto_on:
               gh(["pr", "merge", NUM, "--repo", REPO, "--disable-auto"], token=token, check=False)
               auto_on = False
               print("有新 commit，先關掉自動合併，等重新審查")
+
+          # 只在審查通過的 PR 上判斷（「審查通過」必要檢查的同一套條件）
+          comments = api(f"repos/{REPO}/issues/{NUM}/comments?per_page=100", paginate=True)
+          # 只認有寫入權限的人發的審查
+          reviews = [c for c in comments if "<!-- git-mr-review:" in (c.get("body") or "")
+                     and can_write(c.get("user"))]
+          ok = False
+          if reviews and "審核完成" in labels and "待確認追蹤" not in labels:
+              body = reviews[-1]["body"].replace("\r", "")
+              head = re.search(r"<!-- git-mr-review: base=\S+ head=([0-9a-f]+) -->", body)
+              concl = re.search(r"^## 審核結論\s*\n+(.+)$", body, flags=re.M)
+              ok = bool(head and head.group(1) == pr["head"]["sha"] and concl and concl.group(1).replace("**", "").strip().startswith("✅"))
           if not ok:
               print("還不是審查通過的 PR（✅、目前的 head、沒有待確認追蹤），不判斷")
               raise SystemExit(0)
@@ -232,8 +248,15 @@ jobs:
           elif ok:
               sha = pr["head"]["sha"]
               r = gh(["pr", "merge", NUM, "--repo", REPO, "--auto", "--merge", "--match-head-commit", sha], token=token, check=False)
-              if r.returncode != 0 and "clean status" in (r.stderr + r.stdout):
-                  # 必要檢查已經全過：GitHub 不接受開自動合併，直接合併（head 仍是審查過的那個才合）
+              err = r.stderr + r.stdout
+              if r.returncode != 0 and ("clean status" in err or "unstable status" in err):
+                  # clean：檢查全過；unstable：必要檢查全過，只是非必要的檢查還在跑或失敗。GitHub 都不接受開自動合併，直接合併
+                  # （head 仍是審查過的那個才合）。沒有分支保護時也會是這兩種，所以目標分支有「審查通過」必要檢查才合
+                  protection = api(f"repos/{REPO}/branches/{pr['base']['ref']}").get("protection") or {}
+                  required = (protection.get("required_status_checks") or {}).get("contexts") or []
+              else:
+                  required = []
+              if "審查通過" in required:
                   r = gh(["pr", "merge", NUM, "--repo", REPO, "--merge", "--match-head-commit", sha], token=token, check=False)
               merged_now = bool(api(f"repos/{REPO}/pulls/{NUM}").get("merged"))
               if merged_now:
