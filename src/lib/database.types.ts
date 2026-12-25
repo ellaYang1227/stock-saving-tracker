@@ -6,21 +6,63 @@ export type Database = {
       broker_accounts: {
         Row: {
           created_at: string
+          dividend_remittance_fee: number | null
+          fx_spread: number | null
           id: string
+          is_default: boolean
+          lot_discount: number | null
+          lot_min_fee: number | null
+          market: string
           name: string
+          odd_lot_discount: number | null
+          odd_lot_min_fee: number | null
+          rebate_method: string | null
+          recurring_fee: number | null
+          settlement_currency: string | null
+          us_account_type: string | null
+          us_fee_rate: number | null
+          us_min_fee: number | null
           user_id: string
         }
         ComputedFields: never
         Insert: {
           created_at?: string
+          dividend_remittance_fee?: number | null
+          fx_spread?: number | null
           id?: string
+          is_default?: boolean
+          lot_discount?: number | null
+          lot_min_fee?: number | null
+          market?: string
           name: string
+          odd_lot_discount?: number | null
+          odd_lot_min_fee?: number | null
+          rebate_method?: string | null
+          recurring_fee?: number | null
+          settlement_currency?: string | null
+          us_account_type?: string | null
+          us_fee_rate?: number | null
+          us_min_fee?: number | null
           user_id?: string
         }
         Update: {
           created_at?: string
+          dividend_remittance_fee?: number | null
+          fx_spread?: number | null
           id?: string
+          is_default?: boolean
+          lot_discount?: number | null
+          lot_min_fee?: number | null
+          market?: string
           name?: string
+          odd_lot_discount?: number | null
+          odd_lot_min_fee?: number | null
+          rebate_method?: string | null
+          recurring_fee?: number | null
+          settlement_currency?: string | null
+          us_account_type?: string | null
+          us_fee_rate?: number | null
+          us_min_fee?: number | null
           user_id?: string
         }
         Relationships: []
