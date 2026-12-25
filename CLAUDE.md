@@ -37,6 +37,7 @@
 - 規格引用照 github-workflow 0.5.1：github-issue〈邊界（任何情況都不可違反）〉。repo 裡的檔案寫完整網址加〈標題〉，例如 `https://github.com/ellaYang1227/stock-saving-tracker/issues/7`〈排程時段〉
 - PR 合併後補勾驗收條件與〈測試方式〉、「待驗收」標籤、issue 檔歸檔，照 github-workflow 0.5.1：github-pr-review〈合併後補勾驗收條件〉〈合併後歸檔 issue 檔〉、github-issue〈手動關閉的 issue〉〈補驗收〉
 - 會寫入正式 Supabase（`--remote`）、改 GitHub 設定、發 PR 留言等對外動作，先問 Ella。例外：github-issue-loop 照 `.claude/github-issue-loop.md` 自動發審查 comment、重新送審說明與 loop 的回報，不用先問
+- 流程 workflow（`required-checks`、`merge-gate`、`human-attention`、`discord-notify`、`board-sync`）引用公開 repo `ellaYang1227/github-workflows` 的 `v1`：這裡只改 `with:` 的設定、觸發時機與權限，內容要到那裡改，每次發版都先問 Ella
 - 修改規範、範本、標籤、看板或 workflow 時，要同步寫回 ellayang-claude-toolkit；還沒寫回的在那裡開 issue 追蹤（Ella，2026-12-24）
 - 不在 commit、PR、留言加 AI 工具署名
 
