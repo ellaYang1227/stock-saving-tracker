@@ -511,6 +511,98 @@ describe('編輯途中重新讀取與儲存結果不確定', () => {
     expect(textbox(DISCOUNT)).toHaveValue('5')
   })
 
+  describe.each([
+    { market: '台股', first: ACCOUNT, second: SECOND_ACCOUNT },
+    { market: '美股', first: US_ACCOUNT, second: SECOND_US_ACCOUNT },
+  ])('$market：設為預設時斷線', ({ first, second }) => {
+    const swapped = [
+      { ...first, is_default: false },
+      { ...second, is_default: true },
+    ]
+
+    /** 打開開關後送出並斷線；重新讀取先不回應，呼叫 respond 才回應 */
+    async function submitDefault(latest: unknown[]) {
+      const database = fakeDatabase(disconnected)
+      database.accounts = [first, second]
+      const user = await open(`/settings/accounts/${second.id}`)
+      let respond = () => {}
+      const held = new Promise<{ status: number; json: unknown }>((resolve) => {
+        respond = () => resolve({ status: 200, json: latest })
+      })
+      request.mockImplementation((method) => (method === 'GET' ? held : database.write()))
+      const reads = () => request.mock.calls.filter(([method]) => method === 'GET').length
+      const readsBefore = reads()
+      await user.click(await defaultSwitch())
+      await user.click(done())
+      await screen.findByText('無法儲存')
+      await vi.waitFor(() => expect(reads()).toBeGreaterThan(readsBefore))
+      return { user, database, respond }
+    }
+
+    it('資料庫已存好：關掉開關，重新讀取後變回「開」、不能關，並顯示更換說明', async () => {
+      const { user, respond } = await submitDefault(swapped)
+      await user.click(await defaultSwitch())
+      expect(await defaultSwitch()).not.toBeChecked()
+
+      respond()
+      await vi.waitFor(async () => expect(await defaultSwitch()).toBeChecked())
+      expect(await defaultSwitch()).toHaveAccessibleDescription(DEFAULT_HINT)
+      await user.click(await defaultSwitch())
+      expect(await defaultSwitch()).toBeChecked()
+    })
+
+    it('資料庫沒存到：重新讀取後開關保留「開」，再按一次會送出', async () => {
+      // 名稱也換掉，用來確認已經讀到最新內容
+      const { user, database, respond } = await submitDefault([first, { ...second, name: '富邦' }])
+      respond()
+      await vi.waitFor(async () => expect(await nameField()).toHaveValue('富邦'))
+      expect(await defaultSwitch()).toBeChecked()
+
+      database.write = () => Promise.resolve({ status: 200, json: [swapped[1]] })
+      await user.click(done())
+      await screen.findByText('設定頁')
+      expect(patches()).toEqual([{ is_default: true }, { is_default: true }])
+    })
+  })
+
+  it('資料庫擋下的欄位錯誤，重新讀取後錯誤訊息和填的內容都保留', async () => {
+    const database = fakeDatabase(() => {
+      database.accounts = [{ ...ACCOUNT, lot_min_fee: 28 }, SECOND_ACCOUNT]
+      return Promise.resolve({
+        status: 409,
+        json: { code: '23505', message: 'violates unique constraint "broker_accounts_user_id_name_key"' },
+      })
+    })
+    const user = await open()
+    await user.type(await nameField(), '二')
+    await user.click(done())
+
+    await vi.waitFor(() => expect(textbox(MIN_FEE)).toHaveValue('28'))
+    expect(await nameField()).toHaveValue('元大證券二')
+    expect(await nameField()).toHaveAccessibleDescription('已經有同名的帳戶')
+    await vi.waitFor(async () => expect(await nameField()).toHaveFocus())
+  })
+
+  it('儲存時帳戶已在別的裝置刪除，留在原頁顯示送出失敗；之後重新讀取才回設定頁', async () => {
+    const database = fakeDatabase(() => {
+      database.accounts = [SECOND_ACCOUNT]
+      return Promise.resolve({ status: 200, json: [] })
+    })
+    const user = await open()
+    await user.type(await nameField(), '二')
+    await user.click(done())
+
+    expect(await screen.findByText('無法儲存')).toBeInTheDocument()
+    // 等一下再確認：沒有自己重新讀取而離開
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)))
+    expect(screen.getByText('無法儲存')).toBeInTheDocument()
+    expect(await nameField()).toHaveValue('元大證券二')
+
+    refetch()
+    expect(await screen.findByText('設定頁')).toBeInTheDocument()
+    expect(screen.queryByText('已更新券商帳戶')).not.toBeInTheDocument()
+  })
+
   it('美股動過換匯點差後，交割幣別和點差都保留，一起送出', async () => {
     const database = fakeDatabase(() => Promise.resolve({ status: 200, json: [US_ACCOUNT] }))
     database.accounts = [US_ACCOUNT]

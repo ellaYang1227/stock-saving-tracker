@@ -66,7 +66,7 @@ async function insertAccount(draft: AccountDraft) {
 
 /**
  * 只寫入改過的欄位，回傳資料庫的最新內容（含別的裝置改過的欄位）。
- * 沒有改任何欄位時只讀取，確認帳戶還在；已經被刪除時和寫入一樣是 0 筆，當成失敗
+ * 沒有改任何欄位時只讀取，確認帳戶還在；已經被刪除時和寫入一樣回 0 筆，由呼叫的地方當成失敗
  */
 async function updateAccount(id: string, { market, ...changes }: AccountChanges) {
   const hasChanges = Object.keys(changes).length > 0
@@ -78,8 +78,7 @@ async function updateAccount(id: string, { market, ...changes }: AccountChanges)
     .limit(1, { referencedTable: 'transactions' })
     .limit(1, { referencedTable: 'dividends' })
   if (error) throwFormError(error, constraintsOf(market))
-  assertAffected(data)
-  return toAccount(data[0])
+  return data.map(toAccount)
 }
 
 async function deleteAccount(id: string) {
@@ -110,8 +109,14 @@ export function useBrokerAccountActions(userId: string) {
       await updateList((accounts) => withSavedAccount(accounts, saved))
     },
     update: async (id: string, changes: AccountChanges) => {
-      const saved = await updateAccount(id, changes)
-      await updateList((accounts) => withSavedAccount(accounts, saved))
+      const saved = await updateAccount(id, changes).catch((error: unknown) => {
+        // 可能已經存了，只是沒收到回應；重新讀取後畫面會照資料庫的內容更新
+        void queryClient.invalidateQueries({ queryKey })
+        throw error
+      })
+      // 0 筆（例如已在別處刪除）不重新讀取：讀到帳戶不在會馬上離開這一頁，錯誤提示卡跟著消失，看起來像存好了
+      assertAffected(saved)
+      await updateList((accounts) => withSavedAccount(accounts, saved[0]))
     },
     remove: async (id: string) => {
       try {

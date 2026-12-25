@@ -47,7 +47,9 @@ export function useAccountEdit<TInput extends FieldValues, TOutput extends Field
     } catch (error) {
       // 欄位錯誤是資料庫明確擋下的，沒有存進去；其他失敗（例如回應斷線）可能已經存了
       if (!isFieldSubmitError(error)) {
-        unconfirmedRef.current = new Set([...unconfirmedRef.current, ...Object.keys(changes)])
+        // 預設開關除外：目前的預設不能直接關掉，保留「關」沒有意義，照重新讀取的結果顯示
+        const sentKeys = Object.keys(changes).filter((key) => key !== 'is_default')
+        unconfirmedRef.current = new Set([...unconfirmedRef.current, ...sentKeys])
       }
       throw error
     }
