@@ -148,6 +148,18 @@ body::before {
   pointer-events: none;
 }
 
+/* 頁面內容的寬度：手機與平板直向滿版；平板橫向與桌機（寬 1024px 以上的橫向畫面）最寬 576px、置中 */
+.page-column {
+  width: 100%;
+  margin-inline: auto;
+}
+
+@media (width >= 64rem) and (orientation: landscape) {
+  .page-column {
+    max-width: 36rem;
+  }
+}
+
 /* 按鈕文字以字本身的高度置中，不受字型上下留白影響；不支援的瀏覽器退回一般置中 */
 .text-trim {
   line-height: 1;

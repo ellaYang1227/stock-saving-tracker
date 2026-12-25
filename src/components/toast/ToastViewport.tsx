@@ -23,7 +23,7 @@ export function ToastViewport() {
         {alert && <span key={alert.key}>{alert.text}</span>}
       </div>
       {toasts.length > 0 && (
-        <div className="flex flex-col gap-2 px-3 pb-4">
+        <div className="flex flex-col gap-2 px-[max(0.75rem,env(safe-area-inset-left),env(safe-area-inset-right))] pb-4">
           {toasts.map((toast) => (
             <ToastCard key={toast.id} toast={toast} />
           ))}

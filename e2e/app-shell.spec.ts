@@ -39,6 +39,27 @@ test.describe('App 外框與分頁列', () => {
     })
   }
 
+  // 規則見 docs/design/ui-rules.md〈頁面與卡片〉
+  for (const { name, width, height, notch, column } of [
+    { name: '手機橫向', width: 844, height: 390, notch: 47, column: 844 },
+    { name: '平板直向', width: 1032, height: 1376, notch: 0, column: 1032 },
+    { name: '平板橫向', width: 1180, height: 820, notch: 0, column: 576 },
+    { name: '桌機', width: 1280, height: 800, notch: 0, column: 576 },
+  ]) {
+    test(`${name}：分頁列底色滿版，內容寬 ${column}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      const client = await page.context().newCDPSession(page)
+      await client.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: notch, right: notch } })
+      await page.goto('/')
+      const nav = page.getByRole('navigation', { name: '主選單' })
+      expect((await nav.boundingBox())?.width, '分頁列底色').toBeCloseTo(width, 0)
+      expect((await nav.getByRole('list').boundingBox())?.width, '分頁').toBeCloseTo(column, 0)
+      expect((await page.getByRole('main').boundingBox())?.width, '內容').toBeCloseTo(column, 0)
+      const heading = await page.getByRole('heading', { level: 1 }).boundingBox()
+      expect(heading?.x, '內容左邊').toBeCloseTo((width - column) / 2 + Math.max(16, notch), 0)
+    })
+  }
+
   test('每個分頁都沒有整頁水平捲軸', async ({ page }) => {
     for (const path of ['/', '/dividends', '/research', '/calculator', '/settings']) {
       await page.goto(path)
