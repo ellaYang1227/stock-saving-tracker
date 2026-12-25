@@ -4,6 +4,8 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router'
 import { AppLayout } from '@/app/AppLayout'
 import { TABS } from '@/app/tabs'
 import { ToastProvider } from '@/components/toast/ToastProvider'
+import { BrokerAccountEditPage } from '@/pages/BrokerAccountEditPage'
+import { BrokerAccountNewPage } from '@/pages/BrokerAccountNewPage'
 import { EmptyPage } from '@/pages/EmptyPage'
 import { SettingsPage } from '@/pages/SettingsPage'
 
@@ -29,6 +31,8 @@ export function App() {
                   element={tab.path === '/settings' ? <SettingsPage /> : <EmptyPage title={tab.label} />}
                 />
               ))}
+              <Route path="/settings/accounts/new" element={<BrokerAccountNewPage />} />
+              <Route path="/settings/accounts/:id" element={<BrokerAccountEditPage />} />
               {DevComponentsPage && <Route path="/dev/components" element={<Suspense><DevComponentsPage /></Suspense>} />}
               {DevDetailPage && <Route path="/dev/components/detail" element={<Suspense><DevDetailPage /></Suspense>} />}
               <Route path="*" element={<Navigate to="/" replace />} />
