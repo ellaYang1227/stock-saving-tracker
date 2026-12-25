@@ -14,7 +14,7 @@ type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'name' | '
 
 /** 下拉選單：右側箭頭到邊框 12px，和左內距相同 */
 export function SelectField({ name, label, options, required, size = 'md', ...rest }: SelectFieldProps) {
-  const { shell, control } = useField(name, required)
+  const { shell, control } = useField(name, { required })
   return (
     <FieldShell label={label} size={size} {...shell}>
       <select

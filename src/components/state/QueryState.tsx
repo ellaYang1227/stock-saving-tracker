@@ -8,8 +8,9 @@ type QueryStateProps<T> = {
   query: Pick<UseQueryResult<T>, 'data' | 'isPending' | 'isError' | 'refetch' | 'isRefetching'>
   /** 載入中的骨架，預設兩張清單型骨架卡片 */
   skeleton?: ReactNode
-  isEmpty: (data: T) => boolean
-  empty: { title: string; description: string; actions?: ReactNode }
+  /** 和 empty 一起給；不會有「沒有資料」的畫面（例如編輯一筆）兩個都不用給 */
+  isEmpty?: (data: T) => boolean
+  empty?: { title: string; description: string; actions?: ReactNode }
   children: (data: T) => ReactNode
 }
 
@@ -41,6 +42,6 @@ export function QueryState<T>({ query, skeleton, isEmpty, empty, children }: Que
   // Pick 之後 TypeScript 無法從 isPending、isError 推得 data 已經有值；TanStack Query 的 data 不會是 undefined
   const { data } = query
   if (data === undefined) return null
-  if (isEmpty(data)) return <StateBox kind="empty" {...empty} />
+  if (empty && isEmpty?.(data)) return <StateBox kind="empty" {...empty} />
   return children(data)
 }

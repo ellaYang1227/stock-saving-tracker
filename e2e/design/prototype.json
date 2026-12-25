@@ -789,6 +789,138 @@
         "lineHeight": 24.8,
         "letterSpacing": "normal",
         "textShadow": "none"
+      },
+      "刪除文字按鈕": {
+        "height": 46,
+        "background": "none",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 12,
+        "shadow": "none",
+        "fontSize": 16,
+        "fontWeight": "700",
+        "color": "rgba(198,40,40,100%)",
+        "paddingLeft": 12,
+        "paddingRight": 12
+      },
+      "分段切換": {
+        "height": 46,
+        "background": "rgba(47,107,255,6%)",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 12,
+        "shadow": "none"
+      },
+      "分段切換／選取": {
+        "height": 38,
+        "background": "rgba(255,255,255,100%)",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 8,
+        "shadow": "rgba(0,0,0,12%) 0px 1px 2px 0px",
+        "fontSize": 14,
+        "fontWeight": "700",
+        "color": "rgba(11,18,32,100%)",
+        "paddingLeft": 8,
+        "paddingRight": 8
+      },
+      "分段切換／未選": {
+        "height": 38,
+        "background": "none",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 8,
+        "shadow": "none",
+        "fontSize": 14,
+        "fontWeight": "400",
+        "color": "rgba(11,18,32,100%)",
+        "paddingLeft": 8,
+        "paddingRight": 8
+      },
+      "開關列": {
+        "height": 53,
+        "background": "none",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 1,
+        "borderBottomColor": "rgba(47,107,255,12%)",
+        "radius": 0,
+        "shadow": "none"
+      },
+      "開關列／標籤": {
+        "height": 24.8,
+        "background": "none",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 0,
+        "shadow": "none",
+        "fontSize": 16,
+        "fontWeight": "400",
+        "color": "rgba(11,18,32,100%)",
+        "paddingLeft": 0,
+        "paddingRight": 0
+      },
+      "開關（關）": {
+        "height": 28,
+        "background": "rgba(47,107,255,12%)",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 999,
+        "shadow": "none"
+      },
+      "開關（關）／圓點": {
+        "height": 28,
+        "background": "rgba(255,255,255,100%)",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 999,
+        "shadow": "rgba(0,0,0,35%) 0px 1px 2px 0px"
+      },
+      "開關（開）": {
+        "height": 28,
+        "background": "none",
+        "gradient": "rgba(47,107,255,100%) rgba(57,167,193,100%)",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 999,
+        "shadow": "none"
+      },
+      "下一層標題": {
+        "fontSize": 20,
+        "fontWeight": "700",
+        "color": "rgba(11,18,32,100%)",
+        "lineHeight": 24,
+        "letterSpacing": "-0.4px",
+        "textShadow": "none"
+      },
+      "下一層標題列／圖示": {
+        "width": 18,
+        "height": 18,
+        "color": "rgba(40,91,217,100%)"
       }
     },
     "gaps": {
@@ -852,7 +984,15 @@
       "動作選單：左緣到標題": 20,
       "動作選單：按鈕到下緣": 28,
       "動作選單：標題到第一列": 8,
-      "動作選單：列到取消": 12
+      "動作選單：列到取消": 12,
+      "頁面標題：內容上緣到標題": 17.6,
+      "分段切換：標籤到底塊": 4,
+      "分段切換：左緣到選取塊": 4,
+      "開關列：左緣到標籤": 2,
+      "開關列：開關到右緣": 2,
+      "下一層標題列：內容上緣到標題": 20,
+      "下一層標題列：左緣到圖示": 4,
+      "下一層標題列：標題到下一個元件": 20
     }
   },
   "dark": {
@@ -1644,6 +1784,138 @@
         "lineHeight": 24.8,
         "letterSpacing": "normal",
         "textShadow": "none"
+      },
+      "刪除文字按鈕": {
+        "height": 46,
+        "background": "none",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 12,
+        "shadow": "none",
+        "fontSize": 16,
+        "fontWeight": "700",
+        "color": "rgba(255,107,107,100%)",
+        "paddingLeft": 12,
+        "paddingRight": 12
+      },
+      "分段切換": {
+        "height": 46,
+        "background": "rgba(148,180,255,8%)",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 12,
+        "shadow": "none"
+      },
+      "分段切換／選取": {
+        "height": 38,
+        "background": "rgba(91,140,255,16%)",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 8,
+        "shadow": "rgba(125,211,252,35%) 0px 0px 0px 1px inset",
+        "fontSize": 14,
+        "fontWeight": "700",
+        "color": "rgba(232,238,248,100%)",
+        "paddingLeft": 8,
+        "paddingRight": 8
+      },
+      "分段切換／未選": {
+        "height": 38,
+        "background": "none",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 8,
+        "shadow": "none",
+        "fontSize": 14,
+        "fontWeight": "400",
+        "color": "rgba(232,238,248,100%)",
+        "paddingLeft": 8,
+        "paddingRight": 8
+      },
+      "開關列": {
+        "height": 53,
+        "background": "none",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 1,
+        "borderBottomColor": "rgba(148,180,255,16%)",
+        "radius": 0,
+        "shadow": "none"
+      },
+      "開關列／標籤": {
+        "height": 24.8,
+        "background": "none",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 0,
+        "shadow": "none",
+        "fontSize": 16,
+        "fontWeight": "400",
+        "color": "rgba(232,238,248,100%)",
+        "paddingLeft": 0,
+        "paddingRight": 0
+      },
+      "開關（關）": {
+        "height": 28,
+        "background": "rgba(148,180,255,16%)",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 999,
+        "shadow": "none"
+      },
+      "開關（關）／圓點": {
+        "height": 28,
+        "background": "rgba(255,255,255,100%)",
+        "gradient": "none",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 999,
+        "shadow": "rgba(0,0,0,35%) 0px 1px 2px 0px"
+      },
+      "開關（開）": {
+        "height": 28,
+        "background": "none",
+        "gradient": "rgba(47,107,255,100%) rgba(34,211,238,100%)",
+        "borderWidth": 0,
+        "borderColor": "none",
+        "borderBottomWidth": 0,
+        "borderBottomColor": "none",
+        "radius": 999,
+        "shadow": "none"
+      },
+      "下一層標題": {
+        "fontSize": 20,
+        "fontWeight": "700",
+        "color": "rgba(232,238,248,100%)",
+        "lineHeight": 24,
+        "letterSpacing": "-0.4px",
+        "textShadow": "none"
+      },
+      "下一層標題列／圖示": {
+        "width": 18,
+        "height": 18,
+        "color": "rgba(125,211,252,100%)"
       }
     },
     "gaps": {
@@ -1707,7 +1979,15 @@
       "動作選單：左緣到標題": 20,
       "動作選單：按鈕到下緣": 28,
       "動作選單：標題到第一列": 8,
-      "動作選單：列到取消": 12
+      "動作選單：列到取消": 12,
+      "頁面標題：內容上緣到標題": 17.6,
+      "分段切換：標籤到底塊": 4,
+      "分段切換：左緣到選取塊": 4,
+      "開關列：左緣到標籤": 2,
+      "開關列：開關到右緣": 2,
+      "下一層標題列：內容上緣到標題": 20,
+      "下一層標題列：左緣到圖示": 4,
+      "下一層標題列：標題到下一個元件": 20
     }
   }
 }

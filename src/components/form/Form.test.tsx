@@ -16,6 +16,8 @@ type NameFormProps = {
   onSubmit: (values: z.infer<typeof schema>) => Promise<void>
   showErrorInForm?: boolean
   onCancel?: () => void
+  title?: string
+  submitPlacement?: 'bottom' | 'header'
 }
 
 function NameForm(props: NameFormProps) {
@@ -85,6 +87,32 @@ describe('共用表單', () => {
 
     expect(await screen.findByText('無法儲存')).toBeInTheDocument()
     expect(field).toHaveValue('台積電')
+  })
+})
+
+describe('獨立一頁的表單', () => {
+  it('送出放在標題列時下面沒有按鈕，送出中顯示「儲存中…」、焦點留在原處', async () => {
+    const user = userEvent.setup()
+    let finish = () => {}
+    renderForm(() => new Promise<void>((resolve) => (finish = resolve)), { title: '券商帳戶', submitPlacement: 'header' })
+    expect(screen.getByRole('heading', { level: 1, name: '券商帳戶' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+
+    await user.type(screen.getByRole('textbox', { name: /名稱/ }), '台積電{Enter}')
+    const submit = await screen.findByRole('button', { name: '儲存中…' })
+    expect(submit).toHaveFocus()
+    expect(submit).toHaveAttribute('aria-disabled', 'true')
+    finish()
+    expect(await screen.findByRole('button', { name: '儲存' })).toBeInTheDocument()
+  })
+
+  it('有標題時「取消」在欄位前面、送出在最後', () => {
+    renderForm(() => Promise.resolve(), { title: '新增券商帳戶', onCancel: vi.fn() })
+    const [cancel, submit] = screen.getAllByRole('button')
+    const field = screen.getByRole('textbox', { name: /名稱/ })
+    expect(cancel).toHaveAccessibleName('取消')
+    expect(submit).toHaveAccessibleName('儲存')
+    expect(cancel?.compareDocumentPosition(field)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 })
 

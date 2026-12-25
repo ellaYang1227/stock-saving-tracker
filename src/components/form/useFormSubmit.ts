@@ -12,6 +12,8 @@ type UseFormSubmitOptions<TInput extends FieldValues, TOutput extends FieldValue
   submitRef: RefObject<HTMLButtonElement | null>
   /** 對不到欄位的錯誤改由 Form 顯示在表單內，不用提示卡 */
   showErrorInForm: boolean
+  /** 成功後會離開這一頁：從存好到真的換頁之間再按一次，也不會重複送出 */
+  leavesOnSuccess: boolean
 }
 
 export type SubmitError = { title: string; description: string }
@@ -27,6 +29,7 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
   formRef,
   submitRef,
   showErrorInForm,
+  leavesOnSuccess,
 }: UseFormSubmitOptions<TInput, TOutput>) {
   const { show } = useToast()
   const [submitError, setSubmitError] = useState<SubmitError | null>(null)
@@ -74,10 +77,12 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
     // 欄位停用前先把焦點移到送出按鈕，否則焦點會掉到 body
     submitRef.current?.focus()
     let hasFieldError = false
+    let isSaved = false
     try {
       await form.handleSubmit(
         async (values) => {
           hasFieldError = await submitValues(values)
+          isSaved = !hasFieldError
         },
         () => {
           hasFieldError = true
@@ -92,7 +97,7 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
       if (showErrorInForm) setSubmitError(message)
       else show({ kind: 'err', ...message })
     } finally {
-      isBusyRef.current = false
+      isBusyRef.current = isSaved && leavesOnSuccess
     }
     if (hasFieldError) focusFirstError()
   }

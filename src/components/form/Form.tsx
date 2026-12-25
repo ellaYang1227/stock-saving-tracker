@@ -1,21 +1,27 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode } from 'react'
 import { FormProvider, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { useFormSubmit, type SubmitError } from '@/components/form/useFormSubmit'
 import { NoticeCard } from '@/components/toast/NoticeCard'
-import { Button } from '@/components/ui/Button'
-import { setUnsavedChanges } from '@/lib/unsavedChanges'
+import { Button, TextButton } from '@/components/ui/Button'
+import { ChevronLeftIcon } from '@/components/ui/Icons'
+import { SubpageHeader } from '@/components/ui/PageTitle'
+import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 
 type FormProps<TInput extends FieldValues, TOutput extends FieldValues> = {
   form: UseFormReturn<TInput, unknown, TOutput>
   /** 丟出 FieldSubmitError 會顯示在欄位下方；其他錯誤顯示錯誤提示卡（或表單內的錯誤卡），內容保留可以再送一次 */
   onSubmit: (values: TOutput) => Promise<void>
   submitLabel: string
+  /** 獨立一頁的表單才給：最上面顯示標題列，「取消」改放在標題列左邊；onSubmit 成功後要離開這一頁 */
+  title?: string
+  /** header：送出放在標題列左上（例如編輯頁的「完成」），下面不再有按鈕；要一起給 title */
+  submitPlacement?: 'bottom' | 'header'
   /**
    * 送出錯誤顯示在表單內、送出按鈕正上方，不用畫面下方的提示卡。
    * 放在底部視窗裡的表單要開：視窗的遮罩會蓋住提示卡，也點不到、唸不到
    */
   showErrorInForm?: boolean
-  /** 有給時在送出按鈕左邊並排「取消」，送出中停用 */
+  /** 有給時顯示「取消」：在送出按鈕左邊並排，有 title 時在標題列左邊；送出中停用 */
   onCancel?: () => void
   /** 欄位與其他按鈕（例如刪除），送出中會一起停用 */
   children: ReactNode
@@ -27,6 +33,8 @@ export function Form<TInput extends FieldValues, TOutput extends FieldValues>({
   form,
   onSubmit,
   submitLabel,
+  title,
+  submitPlacement = 'bottom',
   showErrorInForm = false,
   onCancel,
   children,
@@ -41,32 +49,47 @@ export function Form<TInput extends FieldValues, TOutput extends FieldValues>({
     formRef,
     submitRef,
     showErrorInForm,
+    leavesOnSuccess: title !== undefined,
   })
   const { isSubmitting, isDirty } = form.formState
-  // 讓「有新版本」知道這個視窗有還沒儲存的內容，別的視窗更新時才不會被重新整理
-  const unsavedKey = useId()
-  useEffect(() => {
-    setUnsavedChanges(unsavedKey, isDirty)
-    return () => setUnsavedChanges(unsavedKey, false)
-  }, [unsavedKey, isDirty])
+  useUnsavedChanges(isDirty)
+  const isSubmitInHeader = submitPlacement === 'header'
 
   return (
     <FormProvider {...form}>
       <form ref={formRef} noValidate className={className} onSubmit={(event) => void handleSubmit(event)}>
+        {title && (
+          <SubpageHeader title={title}>
+            {isSubmitInHeader ? (
+              <TextButton ref={submitRef} type="submit" busy={isSubmitting}>
+                <ChevronLeftIcon className="size-[18px]" />
+                {submitLabel}
+              </TextButton>
+            ) : (
+              onCancel && (
+                <TextButton disabled={isSubmitting} onClick={onCancel}>
+                  取消
+                </TextButton>
+              )
+            )}
+          </SubpageHeader>
+        )}
         <fieldset disabled={isSubmitting} className="m-0 min-w-0 border-0 p-0 disabled:opacity-70">
           {children}
         </fieldset>
         {submitError && <SubmitErrorCard error={submitError} />}
-        <div className={`mt-3 grid gap-2 ${onCancel ? 'grid-cols-2' : ''}`}>
-          {onCancel && (
-            <Button variant="secondary" disabled={isSubmitting} onClick={onCancel}>
-              取消
+        {!isSubmitInHeader && (
+          <div className={`grid gap-2 ${title ? 'mt-2' : 'mt-3'} ${onCancel && !title ? 'grid-cols-2' : ''}`}>
+            {onCancel && !title && (
+              <Button variant="secondary" disabled={isSubmitting} onClick={onCancel}>
+                取消
+              </Button>
+            )}
+            <Button ref={submitRef} type="submit" busy={isSubmitting}>
+              {submitLabel}
             </Button>
-          )}
-          <Button ref={submitRef} type="submit" busy={isSubmitting}>
-            {submitLabel}
-          </Button>
-        </div>
+          </div>
+        )}
       </form>
     </FormProvider>
   )

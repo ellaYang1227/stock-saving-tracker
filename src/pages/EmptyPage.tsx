@@ -10,7 +10,7 @@ export function EmptyPage({ title }: EmptyPageProps) {
     <>
       <title>{`${title}｜存股小帳本`}</title>
       <PageTitle>{title}</PageTitle>
-      <p className="mt-2 text-mute">這個頁面還在製作中。</p>
+      <p className="text-mute">這個頁面還在製作中。</p>
     </>
   )
 }
