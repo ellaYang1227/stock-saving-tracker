@@ -133,6 +133,7 @@ stock-saving-tracker/
 │   └── config.toml               # 本機 Supabase 與 Edge Function 設定
 ├── .env.example                  # 環境變數範本（進版控）
 ├── .env.local                    # 自己的環境變數（不進版控）
+├── .gitattributes                # 換行統一用 LF
 ├── .gitignore
 ├── .jscpd.json                  # 重複程式碼檢查的設定
 ├── .nvmrc                        # Node 版本
