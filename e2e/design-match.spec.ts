@@ -22,7 +22,7 @@ const TOLERANCE_PX = 1
 const EXCEPTIONS: Record<string, Look> = {
   // 沒有手勢列時下方不留 16px，高 62px；有手勢列時和原型一樣 78px（2026-12-25）
   分頁列: { height: 62 },
-  // 原型的手機畫面行高 1.55、設計規範頁 1.5，App 一律 1.5（待 Ella 確認）
+  // 原型的手機畫面行高 1.55、設計規範頁 1.5，App 一律 1.5（2026-12-25）
   '動作選單／列': { height: 70.5 },
 }
 
