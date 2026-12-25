@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render, screen } from '@testing-library/react'
+import { act, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { MemoryRouter, Route, Routes } from 'react-router'
+import { Link, MemoryRouter, Route, Routes } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ToastProvider } from '@/components/toast/ToastProvider'
 import { ToastViewport } from '@/components/toast/ToastViewport'
@@ -50,12 +50,15 @@ function mockDatabase(respond: (method: string) => { status: number; json: unkno
 }
 const writes = () => request.mock.calls.filter(([method]) => method !== 'GET')
 
-function renderAt(path: string) {
+/** 最後一個網址是目前的頁面，前面的是上一頁 */
+function renderAt(...paths: string[]) {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={[path]}>
+      <MemoryRouter initialEntries={paths}>
         <ToastProvider>
+          <Link to="/">總覽</Link>
           <Routes>
+            <Route path="/" element={<p>總覽頁</p>} />
             <Route path="/settings" element={<p>設定頁</p>} />
             <Route path="/settings/accounts/new" element={<BrokerAccountNewPage />} />
             <Route path="/settings/accounts/:id" element={<BrokerAccountEditPage />} />
@@ -150,6 +153,102 @@ describe('更換預設帳戶的說明', () => {
     expect(screen.queryByText(DEFAULT_HINT)).not.toBeInTheDocument()
     await userEvent.setup().click(screen.getByRole('button', { name: '美股' }))
     expect(screen.queryByText(DEFAULT_HINT)).not.toBeInTheDocument()
+  })
+})
+
+describe('儲存途中離開頁面', () => {
+  /** 換頁的畫面更新比提示卡晚，等它做完再確認停在哪一頁 */
+  const settleNavigation = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)))
+
+  /** 寫入先不回應，呼叫回傳的函式才回應 */
+  function holdWrite(response: { status: number; json: unknown }) {
+    let release = () => {}
+    const held = new Promise<typeof response>((resolve) => {
+      release = () => resolve(response)
+    })
+    request.mockImplementation((method) =>
+      method === 'GET' ? Promise.resolve({ status: 200, json: [ACCOUNT, SECOND_ACCOUNT] }) : held,
+    )
+    return () => release()
+  }
+
+  it.each([
+    { from: '從設定頁進來', paths: ['/settings', '/settings/accounts/new'] },
+    { from: '直接用網址打開', paths: ['/settings/accounts/new'] },
+  ])('新增頁（$from）：存好後停在換過去的頁面，提示照常顯示', async ({ paths }) => {
+    const user = userEvent.setup()
+    const respond = holdWrite({ status: 201, json: { id: 'account-3' } })
+    renderAt(...paths)
+    await user.type(await nameField(), '富邦證券{Enter}')
+    await vi.waitFor(() => expect(writes()).toHaveLength(1))
+    await user.click(screen.getByRole('link', { name: '總覽' }))
+    respond()
+
+    expect(await screen.findByText('已新增券商帳戶', { selector: 'b' })).toBeInTheDocument()
+    await settleNavigation()
+    expect(screen.getByText('總覽頁')).toBeInTheDocument()
+  })
+
+  it('編輯頁：存好後停在換過去的頁面，提示照常顯示', async () => {
+    const user = userEvent.setup()
+    const respond = holdWrite({ status: 200, json: [{ id: 'account-1' }] })
+    renderAt('/settings', '/settings/accounts/account-1')
+    await user.type(await nameField(), '二')
+    await user.click(screen.getByRole('button', { name: '完成' }))
+    await vi.waitFor(() => expect(writes()).toHaveLength(1))
+    await user.click(screen.getByRole('link', { name: '總覽' }))
+    respond()
+
+    expect(await screen.findByText('已更新券商帳戶', { selector: 'b' })).toBeInTheDocument()
+    await settleNavigation()
+    expect(screen.getByText('總覽頁')).toBeInTheDocument()
+  })
+})
+
+describe('刪除按鈕', () => {
+  const US_ACCOUNT = {
+    ...ACCOUNT,
+    id: 'account-us',
+    market: 'US',
+    name: '永豐美股',
+    is_default: false,
+    us_account_type: 'sub_brokerage',
+    us_fee_rate: 0.25,
+    us_min_fee: 15,
+    settlement_currency: 'TWD',
+    fx_spread: 0.03,
+  }
+  const USED_NOTE = '這個帳戶已有交易或股利紀錄，無法刪除。'
+  const deleteButton = () => screen.queryByRole('button', { name: '刪除這個帳戶' })
+  const openWith = async (account: { id: string; transactions: unknown[] }, ...others: unknown[]) => {
+    request.mockResolvedValue({ status: 200, json: [account, ...others] })
+    renderAt(`/settings/accounts/${account.id}`)
+    await nameField()
+  }
+
+  it('台股預設帳戶不顯示，也沒有說明', async () => {
+    await openWith(ACCOUNT, SECOND_ACCOUNT)
+    expect(deleteButton()).not.toBeInTheDocument()
+    expect(screen.queryByText(/刪除/)).not.toBeInTheDocument()
+  })
+
+  it('台股非預設帳戶顯示；打開預設開關、還沒按「完成」時仍然顯示', async () => {
+    await openWith(SECOND_ACCOUNT, ACCOUNT)
+    expect(deleteButton()).toBeInTheDocument()
+    await userEvent.setup().click(await defaultSwitch())
+    expect(await defaultSwitch()).toBeChecked()
+    expect(deleteButton()).toBeInTheDocument()
+  })
+
+  it('有紀錄的預設帳戶照舊顯示說明', async () => {
+    await openWith({ ...ACCOUNT, transactions: [{ id: 'transaction-1' }] }, SECOND_ACCOUNT)
+    expect(deleteButton()).not.toBeInTheDocument()
+    expect(screen.getByText(USED_NOTE)).toBeInTheDocument()
+  })
+
+  it('只有一個美股帳戶也顯示', async () => {
+    await openWith(US_ACCOUNT)
+    expect(deleteButton()).toBeInTheDocument()
   })
 })
 

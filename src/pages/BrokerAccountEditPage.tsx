@@ -3,7 +3,6 @@ import { useParams } from 'react-router'
 import { QueryState } from '@/components/state/QueryState'
 import { useToast } from '@/components/toast/useToast'
 import { SubpageHeader } from '@/components/ui/PageTitle'
-import { isTwAccount } from '@/features/accounts/accountList'
 import { EditAccountForm } from '@/features/accounts/EditAccountForm'
 import {
   useBrokerAccountActions,
@@ -53,7 +52,6 @@ function AccountEditor({ accountId, userId }: { accountId: string; userId: strin
   return (
     <EditAccountForm
       account={account}
-      canDelete={account.market === 'US' || query.data.filter(isTwAccount).length > 1}
       onSave={handleSave}
       onDelete={() => remove(account.id)}
     />

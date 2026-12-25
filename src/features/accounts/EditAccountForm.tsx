@@ -6,7 +6,7 @@ import { ConfirmSheet } from '@/components/sheet/ConfirmSheet'
 import { useToast } from '@/components/toast/useToast'
 import { Button } from '@/components/ui/Button'
 import { TwAccountFields, UsAccountFields } from '@/features/accounts/AccountFields'
-import type { BrokerAccount, TwAccount, UsAccount } from '@/features/accounts/accountList'
+import { isTwAccount, type BrokerAccount, type TwAccount, type UsAccount } from '@/features/accounts/accountList'
 import { Note } from '@/features/accounts/Note'
 import {
   twAccountSchema,
@@ -75,15 +75,17 @@ function EditForm<TInput extends FieldValues, TOutput extends FieldValues>(props
 }
 
 type EditAccountFormProps = {
+  /** 已儲存的內容；剛打開「設為預設帳戶」還沒按「完成」時，仍不算預設帳戶 */
   account: BrokerAccount
-  /** 台股只剩一個帳戶時不能刪除 */
-  canDelete: boolean
   onSave: (draft: AccountDraft) => Promise<void>
   onDelete: () => Promise<void>
 }
 
-/** 編輯券商帳戶：有交易或股利紀錄時不能刪除，改顯示說明 */
-export function EditAccountForm({ account, canDelete, onSave, onDelete }: EditAccountFormProps) {
+/**
+ * 編輯券商帳戶：有交易或股利紀錄時不能刪除，改顯示說明；台股的預設帳戶不顯示刪除，也不說明
+ * （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q3、Q21）
+ */
+export function EditAccountForm({ account, onSave, onDelete }: EditAccountFormProps) {
   const [isConfirming, setIsConfirming] = useState(false)
   const { show } = useToast()
 
@@ -94,7 +96,7 @@ export function EditAccountForm({ account, canDelete, onSave, onDelete }: EditAc
 
   const renderDelete = () => {
     if (account.hasRecords) return <Note>這個帳戶已有交易或股利紀錄，無法刪除。</Note>
-    if (!canDelete) return null
+    if (isTwAccount(account) && account.is_default) return null
     return (
       <Button variant="danger-text" className="mt-2 w-full" onClick={() => setIsConfirming(true)}>
         刪除這個帳戶
