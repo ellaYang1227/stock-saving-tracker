@@ -3,7 +3,6 @@ import { useParams } from 'react-router'
 import { QueryState } from '@/components/state/QueryState'
 import { useToast } from '@/components/toast/useToast'
 import { SubpageHeader } from '@/components/ui/PageTitle'
-import type { AccountChanges } from '@/features/accounts/accountChanges'
 import { canDeleteUnusedAccount } from '@/features/accounts/accountList'
 import { EditAccountForm } from '@/features/accounts/EditAccountForm'
 import { useBrokerAccountActions, useBrokerAccounts } from '@/features/accounts/useBrokerAccounts'
@@ -41,8 +40,7 @@ function AccountEditor({ accountId, userId }: { accountId: string; userId: strin
   // 剛在這裡刪掉，或在別的裝置刪掉、網址不對
   if (!account) return <LeavePage onLeave={goBack} />
 
-  const handleSave = async (changes: AccountChanges) => {
-    await update(account.id, changes)
+  const handleSaved = () => {
     goBack()
     show({ kind: 'ok', title: '已更新券商帳戶' })
   }
@@ -51,7 +49,8 @@ function AccountEditor({ accountId, userId }: { accountId: string; userId: strin
     <EditAccountForm
       account={account}
       canDelete={canDeleteUnusedAccount(account, query.data)}
-      onSave={handleSave}
+      onSave={(changes) => update(account.id, changes)}
+      onSaved={handleSaved}
       onDelete={() => remove(account.id)}
     />
   )

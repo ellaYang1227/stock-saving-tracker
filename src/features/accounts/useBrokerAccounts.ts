@@ -108,7 +108,8 @@ export function useBrokerAccountActions(userId: string) {
       const saved = await insertAccount(draft)
       await updateList((accounts) => withSavedAccount(accounts, saved))
     },
-    update: async (id: string, changes: AccountChanges) => {
+    /** 回傳資料庫的最新內容 */
+    update: async (id: string, changes: AccountChanges): Promise<BrokerAccount> => {
       const saved = await updateAccount(id, changes).catch((error: unknown) => {
         // 可能已經存了，只是沒收到回應；重新讀取後畫面會照資料庫的內容更新
         void queryClient.invalidateQueries({ queryKey })
@@ -117,6 +118,7 @@ export function useBrokerAccountActions(userId: string) {
       // 0 筆（例如已在別處刪除）不重新讀取：讀到帳戶不在會馬上離開這一頁，錯誤提示卡跟著消失，看起來像存好了
       assertAffected(saved)
       await updateList((accounts) => withSavedAccount(accounts, saved[0]))
+      return saved[0]
     },
     remove: async (id: string) => {
       try {

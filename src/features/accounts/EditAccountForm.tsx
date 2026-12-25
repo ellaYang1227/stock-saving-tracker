@@ -42,14 +42,17 @@ const toUsInput = (account: UsAccount): UsAccountInput => ({
 type EditProps<T extends BrokerAccount> = {
   account: T
   isDefaultLocked: boolean
-  onSave: (changes: AccountChanges) => Promise<void>
+  /** 儲存並回傳資料庫的最新內容 */
+  onSave: (changes: AccountChanges) => Promise<BrokerAccount>
+  /** 存好後離開這一頁 */
+  onSaved: () => void
   /** 刪除按鈕或不能刪除的說明 */
   children: ReactNode
 }
 
-function EditTwAccount({ account, isDefaultLocked, onSave, children }: EditProps<TwAccount>) {
+function EditTwAccount({ account, isDefaultLocked, onSave, onSaved, children }: EditProps<TwAccount>) {
   const form = useZodForm(twAccountSchema, toTwInput(account))
-  const handleSubmit = useAccountEdit({ form, account, toInput: toTwInput, getChanges: getTwChanges, onSave })
+  const handleSubmit = useAccountEdit({ form, account, toInput: toTwInput, getChanges: getTwChanges, onSave, onSaved })
   return (
     <EditForm form={form} onSubmit={handleSubmit}>
       <TwAccountFields isDefaultLocked={isDefaultLocked} />
@@ -58,9 +61,9 @@ function EditTwAccount({ account, isDefaultLocked, onSave, children }: EditProps
   )
 }
 
-function EditUsAccount({ account, isDefaultLocked, onSave, children }: EditProps<UsAccount>) {
+function EditUsAccount({ account, isDefaultLocked, onSave, onSaved, children }: EditProps<UsAccount>) {
   const form = useZodForm(usAccountSchema, toUsInput(account))
-  const handleSubmit = useAccountEdit({ form, account, toInput: toUsInput, getChanges: getUsChanges, onSave })
+  const handleSubmit = useAccountEdit({ form, account, toInput: toUsInput, getChanges: getUsChanges, onSave, onSaved })
   return (
     <EditForm form={form} onSubmit={handleSubmit}>
       <UsAccountFields isDefaultLocked={isDefaultLocked} />
@@ -84,7 +87,10 @@ type EditAccountFormProps = {
   account: BrokerAccount
   /** 沒有交易、股利紀錄時能不能刪除 */
   canDelete: boolean
-  onSave: (changes: AccountChanges) => Promise<void>
+  /** 儲存並回傳資料庫的最新內容 */
+  onSave: (changes: AccountChanges) => Promise<BrokerAccount>
+  /** 存好後離開這一頁 */
+  onSaved: () => void
   onDelete: () => Promise<void>
 }
 
@@ -92,7 +98,7 @@ type EditAccountFormProps = {
  * 編輯券商帳戶：有交易或股利紀錄時不能刪除，改顯示說明；其他不能刪除的（預設帳戶）不顯示刪除，也不說明
  * （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q3、Q21、Q22）
  */
-export function EditAccountForm({ account, canDelete, onSave, onDelete }: EditAccountFormProps) {
+export function EditAccountForm({ account, canDelete, onSave, onSaved, onDelete }: EditAccountFormProps) {
   const [isConfirming, setIsConfirming] = useState(false)
   const { show } = useToast()
 
@@ -111,7 +117,7 @@ export function EditAccountForm({ account, canDelete, onSave, onDelete }: EditAc
     )
   }
 
-  const editProps = { isDefaultLocked: account.is_default, onSave }
+  const editProps = { isDefaultLocked: account.is_default, onSave, onSaved }
 
   return (
     <>

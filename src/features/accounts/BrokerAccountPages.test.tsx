@@ -63,10 +63,12 @@ function mockDatabase(respond: (method: string) => { status: number; json: unkno
 }
 const writes = () => request.mock.calls.filter(([method]) => method !== 'GET')
 
+let queryClient: QueryClient
+
 /** 最後一個網址是目前的頁面，前面的是上一頁 */
 function renderAt(...paths: string[]) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={paths}>
         <ToastProvider>
           <Link to="/">總覽</Link>
@@ -88,6 +90,7 @@ const nameField = () => screen.findByRole('textbox', { name: /帳戶名稱/ })
 
 beforeEach(() => {
   request.mockReset()
+  queryClient = new QueryClient()
   vi.spyOn(console, 'error').mockImplementation(() => {})
 })
 
@@ -520,14 +523,14 @@ describe('編輯途中重新讀取與儲存結果不確定', () => {
       { ...second, is_default: true },
     ]
 
-    /** 打開開關後送出並斷線；重新讀取先不回應，呼叫 respond 才回應 */
-    async function submitDefault(latest: unknown[]) {
+    /** 打開開關後送出並斷線；重新讀取先不回應，呼叫 respond 才回應，沒給內容時讀取失敗 */
+    async function submitDefault(latest?: unknown[]) {
       const database = fakeDatabase(disconnected)
       database.accounts = [first, second]
       const user = await open(`/settings/accounts/${second.id}`)
       let respond = () => {}
       const held = new Promise<{ status: number; json: unknown }>((resolve) => {
-        respond = () => resolve({ status: 200, json: latest })
+        respond = () => resolve(latest ? { status: 200, json: latest } : { status: 400, json: { code: 'PGRST000' } })
       })
       request.mockImplementation((method) => (method === 'GET' ? held : database.write()))
       const reads = () => request.mock.calls.filter(([method]) => method === 'GET').length
@@ -537,6 +540,20 @@ describe('編輯途中重新讀取與儲存結果不確定', () => {
       await screen.findByText('無法儲存')
       await vi.waitFor(() => expect(reads()).toBeGreaterThan(readsBefore))
       return { user, database, respond }
+    }
+    /** 沒有修改時按「完成」只讀這一個帳戶；清單的重新讀取照舊 */
+    async function finishWithoutChanges(user: ReturnType<typeof userEvent.setup>, latest: unknown) {
+      request.mockResolvedValueOnce({ status: 200, json: [latest] })
+      await user.click(done())
+    }
+    /** 留在原頁：提示無法儲存，開關變回「開」、不能關 */
+    async function expectStillDefault() {
+      await vi.waitFor(async () => expect(await defaultSwitch()).toBeChecked())
+      // 斷線時一張，這次再一張
+      expect(await screen.findAllByText('無法儲存')).toHaveLength(2)
+      expect(await defaultSwitch()).toHaveAccessibleDescription(DEFAULT_HINT)
+      expect(screen.queryByText('設定頁')).not.toBeInTheDocument()
+      expect(screen.queryByText('已更新券商帳戶')).not.toBeInTheDocument()
     }
 
     it('資料庫已存好：關掉開關，重新讀取後變回「開」、不能關，並顯示更換說明', async () => {
@@ -562,6 +579,106 @@ describe('編輯途中重新讀取與儲存結果不確定', () => {
       await user.click(done())
       await screen.findByText('設定頁')
       expect(patches()).toEqual([{ is_default: true }, { is_default: true }])
+    })
+
+    it('資料庫已存好：重新讀取還沒回應就關掉並按「完成」，留在原頁、開關變回「開」', async () => {
+      const { user } = await submitDefault(swapped)
+      await user.click(await defaultSwitch())
+      await finishWithoutChanges(user, swapped[1])
+
+      await expectStillDefault()
+      expect(patches()).toEqual([{ is_default: true }])
+    })
+
+    it('資料庫已存好：重新讀取失敗後才關掉並按「完成」，留在原頁、開關變回「開」', async () => {
+      // 不重試，直接到重新讀取失敗後的狀態
+      queryClient.setDefaultOptions({ queries: { retry: false } })
+      const { user, respond } = await submitDefault()
+      respond()
+      await vi.waitFor(() => expect(queryClient.isFetching()).toBe(0))
+      await user.click(await defaultSwitch())
+      await finishWithoutChanges(user, swapped[1])
+
+      await expectStillDefault()
+      expect(patches()).toEqual([{ is_default: true }])
+    })
+
+    it('資料庫已存好：關掉開關並改名後按「完成」，名稱存好、留在原頁；之後別的裝置改名會跟著更新', async () => {
+      const { user, database } = await submitDefault(swapped)
+      await user.click(await defaultSwitch())
+      await retype(user, '帳戶名稱', '富邦')
+      const renamed = { ...swapped[1], name: '富邦' }
+      database.write = () => Promise.resolve({ status: 200, json: [renamed] })
+      await user.click(done())
+      await expectStillDefault()
+      expect(patches()).toEqual([{ is_default: true }, { name: '富邦' }])
+
+      request.mockResolvedValue({ status: 200, json: [swapped[0], { ...renamed, name: '台新' }] })
+      await act(() => queryClient.invalidateQueries())
+      await vi.waitFor(async () => expect(await nameField()).toHaveValue('台新'))
+    })
+
+    it('送出中讀到存好前的內容，斷線後關掉並按「完成」，仍留在原頁、開關變回「開」', async () => {
+      let disconnect = () => {}
+      const database = fakeDatabase(
+        () =>
+          new Promise((_resolve, reject) => {
+            disconnect = () => reject(new TypeError('Failed to fetch'))
+          }),
+      )
+      database.accounts = [first, second]
+      const user = await open(`/settings/accounts/${second.id}`)
+      await user.click(await defaultSwitch())
+      await user.click(done())
+      await vi.waitFor(() => expect(patches()).toHaveLength(1))
+      // 有交易紀錄時會顯示說明，用來確認已經讀到
+      database.accounts = [first, { ...second, transactions: [{ id: 'transaction-1' }] }]
+      refetch()
+      await screen.findByText(/無法刪除/)
+
+      request.mockImplementation(() => new Promise(() => {}))
+      disconnect()
+      await screen.findByText('無法儲存')
+      await user.click(await defaultSwitch())
+      expect(await defaultSwitch()).not.toBeChecked()
+      await finishWithoutChanges(user, swapped[1])
+      await expectStillDefault()
+    })
+
+    it('資料庫沒存到：自己關掉後重新讀取，維持「關」，按「完成」可以離開', async () => {
+      const latest = { ...second, name: '富邦' }
+      const { user, respond } = await submitDefault([first, latest])
+      await user.click(await defaultSwitch())
+      respond()
+      await vi.waitFor(async () => expect(await nameField()).toHaveValue('富邦'))
+      expect(await defaultSwitch()).not.toBeChecked()
+
+      await finishWithoutChanges(user, latest)
+      expect(await screen.findByText('設定頁')).toBeInTheDocument()
+      expect(await screen.findByText('已更新券商帳戶', { selector: 'b' })).toBeInTheDocument()
+      expect(patches()).toEqual([{ is_default: true }])
+    })
+
+    it('資料庫已存好、沒動開關：重新讀取後是「開」、不能關', async () => {
+      const { user, respond } = await submitDefault(swapped)
+      respond()
+      await vi.waitFor(async () => expect(await defaultSwitch()).toHaveAccessibleDescription(DEFAULT_HINT))
+      expect(await defaultSwitch()).toBeChecked()
+      await user.click(await defaultSwitch())
+      expect(await defaultSwitch()).toBeChecked()
+    })
+
+    it('別的裝置設為預設、這一頁沒動過開關：按「完成」照常顯示已更新', async () => {
+      const database = fakeDatabase(saved)
+      database.accounts = [first, second]
+      const user = await open(`/settings/accounts/${second.id}`)
+      expect(await defaultSwitch()).not.toBeChecked()
+      database.accounts = swapped
+      await finishWithoutChanges(user, swapped[1])
+
+      expect(await screen.findByText('設定頁')).toBeInTheDocument()
+      expect(await screen.findByText('已更新券商帳戶', { selector: 'b' })).toBeInTheDocument()
+      expect(patches()).toEqual([])
     })
   })
 

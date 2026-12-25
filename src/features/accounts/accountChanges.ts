@@ -1,7 +1,7 @@
 import type { TwAccountValues, UsAccountValues } from '@/features/accounts/schema'
 
 // 編輯時只儲存改過的欄位，不蓋掉別的裝置剛存的內容；重新讀取後，沒動過的欄位跟著更新
-// （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q23～Q25）
+// （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q23～Q26）
 
 /** 要儲存的欄位：市場加上那個市場改過的欄位 */
 export type AccountChanges =
