@@ -28,6 +28,6 @@ export function throwFormError<TName extends string>(
 }
 
 /** 編輯、刪除被 RLS 擋下時不回錯誤、只回 0 筆，要當成失敗 */
-export function assertAffected(rows: readonly unknown[] | null) {
+export function assertAffected<T>(rows: readonly T[] | null): asserts rows is readonly [T, ...T[]] {
   if (!rows || rows.length === 0) throw new Error('沒有可以修改的資料')
 }

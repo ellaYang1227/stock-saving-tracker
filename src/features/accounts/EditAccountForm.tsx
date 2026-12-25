@@ -6,7 +6,8 @@ import { ConfirmSheet } from '@/components/sheet/ConfirmSheet'
 import { useToast } from '@/components/toast/useToast'
 import { Button } from '@/components/ui/Button'
 import { TwAccountFields, UsAccountFields } from '@/features/accounts/AccountFields'
-import { isTwAccount, type BrokerAccount, type TwAccount, type UsAccount } from '@/features/accounts/accountList'
+import { getTwChanges, getUsChanges, type AccountChanges } from '@/features/accounts/accountChanges'
+import type { BrokerAccount, TwAccount, UsAccount } from '@/features/accounts/accountList'
 import { Note } from '@/features/accounts/Note'
 import {
   twAccountSchema,
@@ -14,7 +15,6 @@ import {
   type TwAccountInput,
   type UsAccountInput,
 } from '@/features/accounts/schema'
-import type { AccountDraft } from '@/features/accounts/useBrokerAccounts'
 
 const toTwInput = (account: TwAccount): TwAccountInput => ({
   name: account.name,
@@ -35,30 +35,33 @@ const toUsInput = (account: UsAccount): UsAccountInput => ({
   us_min_fee: String(account.us_min_fee),
   settlement_currency: account.settlement_currency,
   fx_spread: String(account.fx_spread),
+  is_default: account.is_default,
 })
 
 type EditProps<T extends BrokerAccount> = {
-  account: T
-  onSave: (draft: AccountDraft) => Promise<void>
+  /** 打開編輯頁時的內容，用來判斷改過哪些欄位 */
+  opened: T
+  isDefaultLocked: boolean
+  onSave: (changes: AccountChanges) => Promise<void>
   /** 刪除按鈕或不能刪除的說明 */
   children: ReactNode
 }
 
-function EditTwAccount({ account, onSave, children }: EditProps<TwAccount>) {
-  const form = useZodForm(twAccountSchema, toTwInput(account))
+function EditTwAccount({ opened, isDefaultLocked, onSave, children }: EditProps<TwAccount>) {
+  const form = useZodForm(twAccountSchema, toTwInput(opened))
   return (
-    <EditForm form={form} onSubmit={(values) => onSave({ market: 'TW', ...values })}>
-      <TwAccountFields isDefaultLocked={account.is_default} />
+    <EditForm form={form} onSubmit={(values) => onSave(getTwChanges(opened, values))}>
+      <TwAccountFields isDefaultLocked={isDefaultLocked} />
       {children}
     </EditForm>
   )
 }
 
-function EditUsAccount({ account, onSave, children }: EditProps<UsAccount>) {
-  const form = useZodForm(usAccountSchema, toUsInput(account))
+function EditUsAccount({ opened, isDefaultLocked, onSave, children }: EditProps<UsAccount>) {
+  const form = useZodForm(usAccountSchema, toUsInput(opened))
   return (
-    <EditForm form={form} onSubmit={(values) => onSave({ market: 'US', ...values })}>
-      <UsAccountFields />
+    <EditForm form={form} onSubmit={(values) => onSave(getUsChanges(opened, values))}>
+      <UsAccountFields isDefaultLocked={isDefaultLocked} />
       {children}
     </EditForm>
   )
@@ -77,15 +80,19 @@ function EditForm<TInput extends FieldValues, TOutput extends FieldValues>(props
 type EditAccountFormProps = {
   /** 已儲存的內容；剛打開「設為預設帳戶」還沒按「完成」時，仍不算預設帳戶 */
   account: BrokerAccount
-  onSave: (draft: AccountDraft) => Promise<void>
+  /** 沒有交易、股利紀錄時能不能刪除 */
+  canDelete: boolean
+  onSave: (changes: AccountChanges) => Promise<void>
   onDelete: () => Promise<void>
 }
 
 /**
- * 編輯券商帳戶：有交易或股利紀錄時不能刪除，改顯示說明；台股的預設帳戶不顯示刪除，也不說明
- * （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q3、Q21）
+ * 編輯券商帳戶：有交易或股利紀錄時不能刪除，改顯示說明；其他不能刪除的（預設帳戶）不顯示刪除，也不說明
+ * （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q3、Q21、Q22）
  */
-export function EditAccountForm({ account, onSave, onDelete }: EditAccountFormProps) {
+export function EditAccountForm({ account, canDelete, onSave, onDelete }: EditAccountFormProps) {
+  // 編輯途中 account 會隨背景重新讀取更新，改過哪些欄位要和剛打開時比
+  const [opened] = useState(account)
   const [isConfirming, setIsConfirming] = useState(false)
   const { show } = useToast()
 
@@ -96,7 +103,7 @@ export function EditAccountForm({ account, onSave, onDelete }: EditAccountFormPr
 
   const renderDelete = () => {
     if (account.hasRecords) return <Note>這個帳戶已有交易或股利紀錄，無法刪除。</Note>
-    if (isTwAccount(account) && account.is_default) return null
+    if (!canDelete) return null
     return (
       <Button variant="danger-text" className="mt-2 w-full" onClick={() => setIsConfirming(true)}>
         刪除這個帳戶
@@ -104,14 +111,16 @@ export function EditAccountForm({ account, onSave, onDelete }: EditAccountFormPr
     )
   }
 
+  const editProps = { isDefaultLocked: account.is_default, onSave }
+
   return (
     <>
-      {account.market === 'TW' ? (
-        <EditTwAccount account={account} onSave={onSave}>
+      {opened.market === 'TW' ? (
+        <EditTwAccount opened={opened} {...editProps}>
           {renderDelete()}
         </EditTwAccount>
       ) : (
-        <EditUsAccount account={account} onSave={onSave}>
+        <EditUsAccount opened={opened} {...editProps}>
           {renderDelete()}
         </EditUsAccount>
       )}

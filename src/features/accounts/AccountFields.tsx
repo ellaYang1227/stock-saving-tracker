@@ -21,8 +21,24 @@ function NameField({ placeholder }: { placeholder: string }) {
   return <TextField name="name" label="帳戶名稱" required autoComplete="off" placeholder={placeholder} />
 }
 
-/** isDefaultLocked：目前的預設帳戶不能直接關掉，只能改設另一個 */
-export function TwAccountFields({ isDefaultLocked = false }: { isDefaultLocked?: boolean }) {
+type AccountFieldsProps = {
+  /** 目前的預設帳戶不能直接關掉，只能改設同市場的另一個 */
+  isDefaultLocked?: boolean
+}
+
+/** 台股、美股各有一個預設帳戶，開關相同 */
+function DefaultAccountField({ isDefaultLocked = false }: AccountFieldsProps) {
+  return (
+    <SwitchField
+      name="is_default"
+      label="設為預設帳戶"
+      lockedOn={isDefaultLocked}
+      hint={isDefaultLocked ? '要更換預設帳戶，請到另一個帳戶開啟' : undefined}
+    />
+  )
+}
+
+export function TwAccountFields({ isDefaultLocked }: AccountFieldsProps) {
   return (
     <>
       <NameField placeholder="例如 元大證券" />
@@ -37,18 +53,13 @@ export function TwAccountFields({ isDefaultLocked = false }: { isDefaultLocked?:
         <NumberField<TwAccountInput> name="dividend_remittance_fee" label="股利匯費（元）" isWhole />
       </div>
       <SegmentedField name="rebate_method" label="折扣方式" options={toOptions(REBATE_METHOD_LABELS)} />
-      <SwitchField
-        name="is_default"
-        label="設為預設帳戶"
-        lockedOn={isDefaultLocked}
-        hint={isDefaultLocked ? '要更換預設帳戶，請到另一個帳戶開啟' : undefined}
-      />
+      <DefaultAccountField isDefaultLocked={isDefaultLocked} />
       <Note>牌告費率 0.1425%，整股與零股分開計算最低手續費。修改只影響之後的交易。</Note>
     </>
   )
 }
 
-export function UsAccountFields() {
+export function UsAccountFields({ isDefaultLocked }: AccountFieldsProps) {
   const settlement = useWatch<UsAccountInput, 'settlement_currency'>({ name: 'settlement_currency' })
   return (
     <>
@@ -64,6 +75,7 @@ export function UsAccountFields() {
           <NumberField<UsAccountInput> name="fx_spread" label="換匯點差（元）" hint="每 1 美元加幾元" />
         </div>
       )}
+      <DefaultAccountField isDefaultLocked={isDefaultLocked} />
       <Note>
         美股以美元記帳；台幣交割時，成本以成交日匯率加上換匯點差換算台幣。費率為示意，請依券商公告設定。
       </Note>

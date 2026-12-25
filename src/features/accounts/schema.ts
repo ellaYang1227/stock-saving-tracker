@@ -60,6 +60,7 @@ const usAccountBase = z.object({
   us_account_type: z.enum(['sub_brokerage', 'overseas']),
   us_fee_rate: numberField('手續費率', decimalAmount),
   us_min_fee: numberField('最低手續費', decimalAmount),
+  is_default: z.boolean(),
 })
 
 export const usAccountSchema = z.discriminatedUnion('settlement_currency', [
@@ -92,6 +93,7 @@ export const NEW_US_ACCOUNT: UsAccountInput = {
   us_min_fee: '15',
   settlement_currency: 'TWD',
   fx_spread: '0.03',
+  is_default: false,
 }
 
 // 資料庫限制名稱 → 欄位與錯誤訊息（supabase/migrations/20261225080000_add_broker_account_fees.sql）。

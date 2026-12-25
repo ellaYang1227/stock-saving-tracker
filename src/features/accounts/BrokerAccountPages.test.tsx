@@ -41,6 +41,19 @@ const ACCOUNT = {
   dividends: [],
 }
 const SECOND_ACCOUNT = { ...ACCOUNT, id: 'account-2', name: '國泰證券', is_default: false }
+const NEW_ACCOUNT = { ...SECOND_ACCOUNT, id: 'account-3', name: '富邦證券' }
+const US_ACCOUNT = {
+  ...ACCOUNT,
+  id: 'account-us',
+  market: 'US',
+  name: '永豐美股',
+  us_account_type: 'sub_brokerage',
+  us_fee_rate: 0.25,
+  us_min_fee: 15,
+  settlement_currency: 'TWD',
+  fx_spread: 0.03,
+}
+const SECOND_US_ACCOUNT = { ...US_ACCOUNT, id: 'account-us-2', name: '國泰美股', is_default: false }
 
 /** 讀取一律成功；寫入照 respond 回應 */
 function mockDatabase(respond: (method: string) => { status: number; json: unknown }) {
@@ -81,7 +94,7 @@ beforeEach(() => {
 describe('新增券商帳戶', () => {
   it('連按兩次 Enter 只送出一次', async () => {
     const user = userEvent.setup()
-    mockDatabase(() => ({ status: 201, json: { id: 'account-3' } }))
+    mockDatabase(() => ({ status: 201, json: NEW_ACCOUNT }))
     renderAt('/settings/accounts/new')
     await user.type(await nameField(), '富邦證券{Enter}{Enter}')
 
@@ -177,7 +190,7 @@ describe('儲存途中離開頁面', () => {
     { from: '直接用網址打開', paths: ['/settings/accounts/new'] },
   ])('新增頁（$from）：存好後停在換過去的頁面，提示照常顯示', async ({ paths }) => {
     const user = userEvent.setup()
-    const respond = holdWrite({ status: 201, json: { id: 'account-3' } })
+    const respond = holdWrite({ status: 201, json: NEW_ACCOUNT })
     renderAt(...paths)
     await user.type(await nameField(), '富邦證券{Enter}')
     await vi.waitFor(() => expect(writes()).toHaveLength(1))
@@ -191,7 +204,7 @@ describe('儲存途中離開頁面', () => {
 
   it('編輯頁：存好後停在換過去的頁面，提示照常顯示', async () => {
     const user = userEvent.setup()
-    const respond = holdWrite({ status: 200, json: [{ id: 'account-1' }] })
+    const respond = holdWrite({ status: 200, json: [{ ...ACCOUNT, name: '元大證券二' }] })
     renderAt('/settings', '/settings/accounts/account-1')
     await user.type(await nameField(), '二')
     await user.click(screen.getByRole('button', { name: '完成' }))
@@ -206,18 +219,6 @@ describe('儲存途中離開頁面', () => {
 })
 
 describe('刪除按鈕', () => {
-  const US_ACCOUNT = {
-    ...ACCOUNT,
-    id: 'account-us',
-    market: 'US',
-    name: '永豐美股',
-    is_default: false,
-    us_account_type: 'sub_brokerage',
-    us_fee_rate: 0.25,
-    us_min_fee: 15,
-    settlement_currency: 'TWD',
-    fx_spread: 0.03,
-  }
   const USED_NOTE = '這個帳戶已有交易或股利紀錄，無法刪除。'
   const deleteButton = () => screen.queryByRole('button', { name: '刪除這個帳戶' })
   const openWith = async (account: { id: string; transactions: unknown[] }, ...others: unknown[]) => {
@@ -246,13 +247,73 @@ describe('刪除按鈕', () => {
     expect(screen.getByText(USED_NOTE)).toBeInTheDocument()
   })
 
-  it('只有一個美股帳戶也顯示', async () => {
-    await openWith(US_ACCOUNT)
+  it('只剩一個美股帳戶時，是預設也顯示；有台股帳戶也一樣', async () => {
+    await openWith(US_ACCOUNT, ACCOUNT, SECOND_ACCOUNT)
+    expect(await defaultSwitch()).toBeChecked()
     expect(deleteButton()).toBeInTheDocument()
+  })
+
+  it('還有其他美股帳戶時，美股預設帳戶不顯示，也沒有說明', async () => {
+    await openWith(US_ACCOUNT, SECOND_US_ACCOUNT)
+    expect(await defaultSwitch()).toHaveAccessibleDescription(DEFAULT_HINT)
+    expect(deleteButton()).not.toBeInTheDocument()
+    expect(screen.queryByText(/刪除/)).not.toBeInTheDocument()
   })
 })
 
 describe('編輯券商帳戶', () => {
+  const done = () => screen.getByRole('button', { name: '完成' })
+  const rename = async (user: ReturnType<typeof userEvent.setup>, name: string) => {
+    await user.clear(await nameField())
+    await user.type(await nameField(), name)
+  }
+
+  it('只送出改過的欄位；編輯途中別的裝置換了預設，也不會送出預設', async () => {
+    const user = userEvent.setup()
+    const saved = { ...ACCOUNT, name: '富邦證券', is_default: false }
+    mockDatabase(() => ({ status: 200, json: [saved] }))
+    renderAt('/settings', '/settings/accounts/account-1')
+    await rename(user, '富邦證券')
+
+    // 回到這個分頁時重新讀取：預設已經換成第二個
+    request.mockImplementation((method) =>
+      Promise.resolve({
+        status: 200,
+        json: method === 'GET' ? [{ ...ACCOUNT, is_default: false }, { ...SECOND_ACCOUNT, is_default: true }] : [saved],
+      }),
+    )
+    window.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(async () => expect(await defaultSwitch()).not.toHaveAccessibleDescription())
+    await user.click(done())
+
+    expect(await screen.findByText('設定頁')).toBeInTheDocument()
+    expect(writes()).toEqual([['PATCH', JSON.stringify({ name: '富邦證券' })]])
+  })
+
+  it('沒改任何欄位時不寫入，一樣回設定頁並顯示已更新', async () => {
+    const user = userEvent.setup()
+    mockDatabase(() => ({ status: 500, json: {} }))
+    renderAt('/settings', '/settings/accounts/account-1')
+    await nameField()
+    await user.click(done())
+
+    expect(await screen.findByText('設定頁')).toBeInTheDocument()
+    expect(await screen.findByText('已更新券商帳戶', { selector: 'b' })).toBeInTheDocument()
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('沒改任何欄位、但帳戶已在別的裝置刪除時，顯示送出失敗', async () => {
+    const user = userEvent.setup()
+    mockDatabase(() => ({ status: 200, json: [] }))
+    renderAt('/settings', '/settings/accounts/account-1')
+    await nameField()
+    request.mockResolvedValue({ status: 200, json: [] })
+    await user.click(done())
+
+    expect(await screen.findByText('無法儲存')).toBeInTheDocument()
+    expect(screen.queryByText('已更新券商帳戶')).not.toBeInTheDocument()
+  })
+
   it('被 RLS 擋下（沒有錯誤、回 0 筆）時顯示送出失敗，內容保留', async () => {
     const user = userEvent.setup()
     mockDatabase(() => ({ status: 200, json: [] }))

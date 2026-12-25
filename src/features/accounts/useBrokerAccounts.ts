@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import type { AccountChanges } from '@/features/accounts/accountChanges'
 import {
   withoutAccount,
   withSavedAccount,
@@ -7,7 +8,7 @@ import {
   type UsAccount,
 } from '@/features/accounts/accountList'
 import { TW_CONSTRAINTS, US_CONSTRAINTS, type TwAccountValues, type UsAccountValues } from '@/features/accounts/schema'
-import type { TablesInsert } from '@/lib/database.types'
+import type { Tables, TablesInsert } from '@/lib/database.types'
 import { assertAffected, throwFormError } from '@/lib/dbErrors'
 import { supabase } from '@/lib/supabase'
 
@@ -24,20 +25,25 @@ const accountsTable = () => {
 
 const constraintsOf = (market: BrokerAccount['market']) => (market === 'TW' ? TW_CONSTRAINTS : US_CONSTRAINTS)
 
-/** 依新增時間排列，舊的在前；交易、股利各讀一筆 id，只用來知道有沒有紀錄 */
+/** 讀取與寫入都回傳這些欄位；交易、股利只讀 id，用來知道有沒有紀錄 */
+const ACCOUNT_COLUMNS = '*, transactions(id), dividends(id)'
+
+type AccountRow = Tables<'broker_accounts'> & { transactions: unknown[]; dividends: unknown[] }
+
+// 資料庫的 broker_accounts_market_fields_check 保證自己市場的欄位都有值，產生的型別看不出來
+const toAccount = ({ transactions, dividends, ...account }: AccountRow) =>
+  ({ ...account, hasRecords: transactions.length > 0 || dividends.length > 0 }) as TwAccount | UsAccount
+
+/** 依新增時間排列，舊的在前；交易、股利各讀一筆就夠 */
 async function fetchAccounts(): Promise<BrokerAccount[]> {
   const { data, error } = await accountsTable()
-    .select('*, transactions(id), dividends(id)')
+    .select(ACCOUNT_COLUMNS)
     .order('created_at')
     .order('id')
     .limit(1, { referencedTable: 'transactions' })
     .limit(1, { referencedTable: 'dividends' })
   if (error) throw new Error(`讀取券商帳戶失敗（${error.code}）`)
-  return data.map(
-    ({ transactions, dividends, ...account }) =>
-      // 資料庫的 broker_accounts_market_fields_check 保證自己市場的欄位都有值，產生的型別看不出來
-      ({ ...account, hasRecords: transactions.length > 0 || dividends.length > 0 }) as TwAccount | UsAccount,
-  )
+  return data.map(toAccount)
 }
 
 /** 台股欄位在資料庫有預設值，美股帳戶要明確寫 null */
@@ -53,15 +59,27 @@ const NO_TW_FIELDS = {
 
 async function insertAccount(draft: AccountDraft) {
   const row: TablesInsert<'broker_accounts'> = draft.market === 'TW' ? draft : { ...NO_TW_FIELDS, ...draft }
-  const { data, error } = await accountsTable().insert(row).select('id').single()
+  const { data, error } = await accountsTable().insert(row).select(ACCOUNT_COLUMNS).single()
   if (error) throwFormError(error, constraintsOf(draft.market))
-  return data.id
+  return toAccount(data)
 }
 
-async function updateAccount(id: string, { market, ...values }: AccountDraft) {
-  const { data, error } = await accountsTable().update(values).eq('id', id).select('id')
+/**
+ * 只寫入改過的欄位，回傳資料庫的最新內容（含別的裝置改過的欄位）。
+ * 沒有改任何欄位時只讀取，確認帳戶還在；已經被刪除時和寫入一樣是 0 筆，當成失敗
+ */
+async function updateAccount(id: string, { market, ...changes }: AccountChanges) {
+  const hasChanges = Object.keys(changes).length > 0
+  const table = accountsTable()
+  const { data, error } = await (hasChanges
+    ? table.update(changes).eq('id', id).select(ACCOUNT_COLUMNS)
+    : table.select(ACCOUNT_COLUMNS).eq('id', id)
+  )
+    .limit(1, { referencedTable: 'transactions' })
+    .limit(1, { referencedTable: 'dividends' })
   if (error) throwFormError(error, constraintsOf(market))
   assertAffected(data)
+  return toAccount(data[0])
 }
 
 async function deleteAccount(id: string) {
@@ -88,12 +106,12 @@ export function useBrokerAccountActions(userId: string) {
 
   return {
     create: async (draft: AccountDraft) => {
-      const id = await insertAccount(draft)
-      await updateList((accounts) => withSavedAccount(accounts, { ...draft, id, hasRecords: false }))
+      const saved = await insertAccount(draft)
+      await updateList((accounts) => withSavedAccount(accounts, saved))
     },
-    update: async ({ id, hasRecords }: BrokerAccount, draft: AccountDraft) => {
-      await updateAccount(id, draft)
-      await updateList((accounts) => withSavedAccount(accounts, { ...draft, id, hasRecords }))
+    update: async (id: string, changes: AccountChanges) => {
+      const saved = await updateAccount(id, changes)
+      await updateList((accounts) => withSavedAccount(accounts, saved))
     },
     remove: async (id: string) => {
       try {

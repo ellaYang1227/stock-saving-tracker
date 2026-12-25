@@ -79,13 +79,15 @@ function AccountGroup({ title, accounts }: { title: string; accounts: BrokerAcco
 }
 
 function AccountRow({ account }: { account: BrokerAccount }) {
-  const { tag, summary } = describeAccount(account)
+  const { tags, summary } = describeAccount(account)
   return (
     <Link to={`/settings/accounts/${account.id}`} className="flex items-center gap-3 px-0.5 py-3">
       <span className="min-w-0 flex-1">
-        <span className={`flex flex-wrap items-center gap-2 font-medium ${tag ? 'mb-1' : ''}`}>
+        <span className={`flex flex-wrap items-center gap-2 font-medium ${tags.length > 0 ? 'mb-1' : ''}`}>
           <span className="min-w-0 wrap-anywhere">{account.name}</span>
-          {tag && <Tag>{tag}</Tag>}
+          {tags.map((tag) => (
+            <Tag key={tag}>{tag}</Tag>
+          ))}
         </span>
         <span className="block text-[13px] text-mute">
           {summary.map((part, index) => (
@@ -111,10 +113,11 @@ function Tag({ children }: { children: ReactNode }) {
 }
 
 /** 名稱旁的標籤與第二行的每一段 */
-function describeAccount(account: BrokerAccount): { tag?: string; summary: string[] } {
+function describeAccount(account: BrokerAccount): { tags: string[]; summary: string[] } {
+  const defaultTags = account.is_default ? ['預設'] : []
   if (isUsAccount(account)) {
     return {
-      tag: 'USD',
+      tags: ['USD', ...defaultTags],
       summary: [
         US_ACCOUNT_TYPE_LABELS[account.us_account_type],
         `手續費 ${account.us_fee_rate}%`,
@@ -124,7 +127,7 @@ function describeAccount(account: BrokerAccount): { tag?: string; summary: strin
     }
   }
   return {
-    tag: account.is_default ? '預設' : undefined,
+    tags: defaultTags,
     summary: [
       `整股 ${account.lot_discount} 折／零股 ${account.odd_lot_discount} 折`,
       `最低 ${account.lot_min_fee}／${account.odd_lot_min_fee} 元`,
