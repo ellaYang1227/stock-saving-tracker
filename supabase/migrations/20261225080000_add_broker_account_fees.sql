@@ -1,4 +1,4 @@
--- 券商帳戶：市場、手續費規則、台股預設帳戶
+-- 券商帳戶：市場、手續費規則、台股與美股各自的預設帳戶
 -- 規格：https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈規則或規格〉
 -- 每條限制都有名稱，前端用名稱把錯誤對到欄位（src/features/accounts/schema.ts），改名時兩邊要一起改
 
@@ -56,7 +56,7 @@ begin
 end
 $$;
 
--- 既有的帳戶：每個人最早新增的當預設
+-- 既有的帳戶都是台股：每個人最早新增的當預設
 update public.broker_accounts set is_default = true
 where id in (select distinct on (user_id) id from public.broker_accounts order by user_id, created_at, id);
 
@@ -82,7 +82,6 @@ alter table public.broker_accounts
         and num_nulls(us_account_type, us_fee_rate, us_min_fee, settlement_currency, fx_spread) = 0
     end
   ),
-  add constraint broker_accounts_default_check check (market = 'TW' or not is_default),
 
   -- 「< 'Infinity'」同時擋掉 numeric 可以存的 NaN 與無限大
   add constraint broker_accounts_lot_discount_check
@@ -109,15 +108,16 @@ alter table public.broker_accounts
   add constraint broker_accounts_fx_spread_check
     check (fx_spread >= 0 and fx_spread < 'Infinity' and fx_spread = round(fx_spread, 2) and (settlement_currency = 'TWD' or fx_spread = 0));
 
--- 每人最多一個預設；不管從哪裡寫入都擋得住
-create unique index broker_accounts_one_default_idx on public.broker_accounts (user_id) where is_default;
+-- 每人每個市場最多一個預設；不管從哪裡寫入都擋得住
+create unique index broker_accounts_one_default_idx on public.broker_accounts (user_id, market) where is_default;
 
--- 預設帳戶的規則放在 trigger，和新增、編輯、刪除在同一次操作完成，不會停在「沒有預設」或「兩個預設」。
+-- 預設帳戶的規則依「使用者＋市場」處理，台股、美股互不影響（上面規格的〈已確認〉Q22）。
+-- 放在 trigger，和新增、編輯、刪除在同一次操作完成，同一個市場不會停在「沒有預設」或「兩個預設」。
 
 -- 同一個人同時從兩個裝置儲存或刪除時排隊，後到的才看得到前一個的結果。
 -- 要在 statement 層級、鎖住任何一列之前就排隊：row 層級的 trigger 執行時那一列已經鎖住，再排隊會和前一個互等（40P01）。
 -- 登入者受 RLS 限制只改得到自己的帳戶，用 auth.uid() 就夠；沒有登入者的寫入（service_role、刪除使用者）不排隊，
--- 由上面的 unique index 保證最多一個預設
+-- 由上面的 unique index 保證每個市場最多一個預設
 create function private.queue_broker_account_writes()
 returns trigger
 language plpgsql
@@ -142,17 +142,17 @@ begin
   if tg_op = 'UPDATE' and new.market <> old.market then
     raise exception '帳戶的市場不能修改' using errcode = 'check_violation';
   end if;
-  if new.market <> 'TW' or pg_trigger_depth() > 1 then
+  if pg_trigger_depth() > 1 then
     return new;
   end if;
   if new.is_default then
     update public.broker_accounts set is_default = false
-    where user_id = new.user_id and id <> new.id and is_default;
+    where user_id = new.user_id and market = new.market and id <> new.id and is_default;
   else
-    -- 第一個台股帳戶自動成為預設；目前的預設也不能直接關掉，只能改設另一個
+    -- 這個市場的第一個帳戶自動成為預設；目前的預設也不能直接關掉，只能改設另一個
     new.is_default := not exists (
       select 1 from public.broker_accounts
-      where user_id = new.user_id and id <> new.id and is_default
+      where user_id = new.user_id and market = new.market and id <> new.id and is_default
     );
   end if;
   return new;
@@ -160,7 +160,7 @@ end
 $$;
 
 -- security definer：刪除使用者時會連帶刪除帳戶，那時的角色是 supabase_auth_admin，沒有這張表的權限；
--- 只處理被刪除的那一列的 user_id，不接受其他輸入，也不開放直接呼叫
+-- 只處理被刪除的那一列的 user_id 與市場，不接受其他輸入，也不開放直接呼叫
 create function private.replace_deleted_default_broker_account()
 returns trigger
 language plpgsql
@@ -171,15 +171,18 @@ begin
   if not old.is_default then
     return null;
   end if;
-  -- 由台股清單最前面（最早新增）的接手
+  -- 由同市場最早新增的接手
   update public.broker_accounts set is_default = true
   where id = (
     select id from public.broker_accounts
-    where user_id = old.user_id and market = 'TW'
+    where user_id = old.user_id and market = old.market
     order by created_at, id
     limit 1
   )
-  and not exists (select 1 from public.broker_accounts where user_id = old.user_id and is_default);
+  and not exists (
+    select 1 from public.broker_accounts
+    where user_id = old.user_id and market = old.market and is_default
+  );
   return null;
 end
 $$;

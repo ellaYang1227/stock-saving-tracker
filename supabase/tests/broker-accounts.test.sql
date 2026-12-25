@@ -1,7 +1,7 @@
--- 券商帳戶：欄位限制、名稱不重複、台股預設帳戶的規則
+-- 券商帳戶：欄位限制、名稱不重複、台股與美股各自的預設帳戶
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(69);
+select plan(83);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.com'),
@@ -10,17 +10,18 @@ insert into public.securities (market, symbol, name, currency) values ('TW', 'TE
 
 -- 新增美股帳戶：台股欄位有預設值，要明確寫 null
 create function pg_temp.insert_us(name text, fee_rate numeric default 0.25, min_fee numeric default 15,
-  settlement text default 'TWD', spread numeric default 0.03, account_type text default 'sub_brokerage')
+  settlement text default 'TWD', spread numeric default 0.03, account_type text default 'sub_brokerage',
+  is_default boolean default false, created_at timestamptz default now())
 returns void language sql as $$
   insert into public.broker_accounts (
-    market, name, us_account_type, us_fee_rate, us_min_fee, settlement_currency, fx_spread,
+    market, name, is_default, created_at, us_account_type, us_fee_rate, us_min_fee, settlement_currency, fx_spread,
     lot_discount, odd_lot_discount, lot_min_fee, odd_lot_min_fee, recurring_fee, dividend_remittance_fee, rebate_method
-  ) values ('US', name, account_type, fee_rate, min_fee, settlement, spread, null, null, null, null, null, null, null)
+  ) values ('US', name, is_default, created_at, account_type, fee_rate, min_fee, settlement, spread, null, null, null, null, null, null, null)
 $$;
 
--- 目前登入者的預設帳戶；清單依新增順序，同一個 transaction 的 now() 相同，所以測試自己給 created_at
-create function pg_temp.default_names() returns text language sql as $$
-  select coalesce(string_agg(name, ',' order by created_at), '') from public.broker_accounts where is_default
+-- 目前登入者在一個市場的預設帳戶；清單依新增順序，同一個 transaction 的 now() 相同，所以測試自己給 created_at
+create function pg_temp.default_names(in_market text) returns text language sql as $$
+  select coalesce(string_agg(name, ',' order by created_at), '') from public.broker_accounts where is_default and market = in_market
 $$;
 
 -- 執行一句沒有改到任何一列的寫入，回傳多拿了幾個排隊鎖；有拿到代表排隊在鎖住任何一列之前。
@@ -41,31 +42,53 @@ select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000000
 set local role authenticated;
 
 -- 預設帳戶
-select lives_ok($$select pg_temp.insert_us('美股一')$$, '可以新增美股帳戶');
-select is(pg_temp.default_names(), '', '美股帳戶不會成為預設');
 insert into public.broker_accounts (name, created_at) values ('甲', '2026-01-01');
-select is(pg_temp.default_names(), '甲', '第一個台股帳戶自動成為預設');
+select is(pg_temp.default_names('TW'), '甲', '第一個台股帳戶自動成為預設');
 insert into public.broker_accounts (name, created_at) values ('乙', '2026-01-02');
-select is(pg_temp.default_names(), '甲', '第二個台股帳戶不會自動成為預設');
+select is(pg_temp.default_names('TW'), '甲', '第二個台股帳戶不會自動成為預設');
+select lives_ok($$select pg_temp.insert_us('美股一', created_at => '2026-01-01')$$, '可以新增美股帳戶');
+select is(pg_temp.default_names('US'), '美股一', '已有台股預設時，第一個美股帳戶也自動成為預設');
+select pg_temp.insert_us('美股二', created_at => '2026-01-02');
+select is(pg_temp.default_names('US'), '美股一', '第二個美股帳戶不會自動成為預設');
+select is(pg_temp.default_names('TW'), '甲', '新增美股帳戶，台股的預設不變');
+
 insert into public.broker_accounts (name, created_at, is_default) values ('丙', '2026-01-03', true);
-select is(pg_temp.default_names(), '丙', '新增時設為預設，原本的自動取消');
+select is(pg_temp.default_names('TW'), '丙', '新增台股時設為預設，原本的自動取消');
+select is(pg_temp.default_names('US'), '美股一', '新增台股預設，美股的預設不變');
+select pg_temp.insert_us('美股三', created_at => '2026-01-03', is_default => true);
+select is(pg_temp.default_names('US'), '美股三', '新增美股時設為預設，原本的自動取消');
+select is(pg_temp.default_names('TW'), '丙', '新增美股預設，台股的預設不變');
 update public.broker_accounts set is_default = true where name = '乙';
-select is(pg_temp.default_names(), '乙', '編輯時設為預設，原本的自動取消');
-update public.broker_accounts set is_default = false where name = '乙';
-select is(pg_temp.default_names(), '乙', '目前的預設帳戶不能直接關掉');
-delete from public.broker_accounts where name = '丙';
-select is(pg_temp.default_names(), '乙', '刪除不是預設的帳戶，預設不變');
+select is(pg_temp.default_names('TW'), '乙', '編輯台股時設為預設，原本的自動取消');
+select is(pg_temp.default_names('US'), '美股三', '更換台股預設，美股的預設不變');
+update public.broker_accounts set is_default = true where name = '美股二';
+select is(pg_temp.default_names('US'), '美股二', '編輯美股時設為預設，原本的自動取消');
+select is(pg_temp.default_names('TW'), '乙', '更換美股預設，台股的預設不變');
+update public.broker_accounts set is_default = false where name in ('乙', '美股二');
+select is(pg_temp.default_names('TW'), '乙', '目前的台股預設帳戶不能直接關掉');
+select is(pg_temp.default_names('US'), '美股二', '目前的美股預設帳戶不能直接關掉');
+
+delete from public.broker_accounts where name in ('丙', '美股三');
+select is(pg_temp.default_names('TW'), '乙', '刪除不是預設的台股帳戶，預設不變');
+select is(pg_temp.default_names('US'), '美股二', '刪除不是預設的美股帳戶，預設不變');
+-- 先補一個較晚新增的，確認接手的是最早新增的那一個
+insert into public.broker_accounts (name, created_at) values ('丁', '2026-01-04');
+select pg_temp.insert_us('美股四', created_at => '2026-01-04');
 delete from public.broker_accounts where name = '乙';
-select is(pg_temp.default_names(), '甲', '刪除預設帳戶後，由最早新增的台股帳戶接手');
-delete from public.broker_accounts where name = '甲';
-select is(pg_temp.default_names(), '', '刪掉最後一個台股帳戶後，美股帳戶不會接手');
-select throws_ok($$update public.broker_accounts set is_default = true where name = '美股一'$$,
-  '23514', null, '美股帳戶不能設為預設');
+select is(pg_temp.default_names('TW'), '甲', '刪除台股預設帳戶後，由最早新增的台股帳戶接手');
+select is(pg_temp.default_names('US'), '美股二', '刪除台股預設帳戶，美股的預設不變');
+delete from public.broker_accounts where name = '美股二';
+select is(pg_temp.default_names('US'), '美股一', '刪除美股預設帳戶後，由最早新增的美股帳戶接手');
+select is(pg_temp.default_names('TW'), '甲', '刪除美股預設帳戶，台股的預設不變');
+delete from public.broker_accounts where name in ('甲', '丁');
+select is(pg_temp.default_names('TW'), '', '刪掉所有台股帳戶後，美股帳戶不會變成台股的預設');
+select is(pg_temp.default_names('US'), '美股一', '刪掉所有台股帳戶，美股的預設不變');
+
 insert into public.broker_accounts (name, created_at) values ('甲', '2026-01-01'), ('乙', '2026-01-02');
-select is(pg_temp.default_names(), '甲', '一次新增兩個台股帳戶，只有第一個成為預設');
+select is(pg_temp.default_names('TW'), '甲', '一次新增兩個台股帳戶，只有第一個成為預設');
 select throws_ok($$insert into public.broker_accounts (name, is_default) values ('甲', true)$$,
   '23505', null, '新增失敗');
-select is(pg_temp.default_names(), '甲', '新增失敗時，原本的預設不變');
+select is(pg_temp.default_names('TW'), '甲', '新增失敗時，原本的預設不變');
 
 -- 名稱
 select throws_ok($$insert into public.broker_accounts (name) values ('甲')$$, '23505',
@@ -115,19 +138,24 @@ select throws_ok($$update public.broker_accounts set market = 'US' where name = 
 insert into public.transactions (account_id, security_id, side, trade_date, quantity, price)
   select a.id, s.id, 'buy', '2026-01-03', 1, 1 from public.broker_accounts a, public.securities s where a.name = '甲' and s.symbol = 'TEST';
 select throws_ok($$delete from public.broker_accounts where name = '甲'$$, '23503', null, '有交易紀錄的帳戶不能刪除');
-select is(pg_temp.default_names(), '甲', '刪除失敗時，預設不變');
+select is(pg_temp.default_names('TW'), '甲', '刪除失敗時，預設不變');
 
 -- 不同使用者互不影響
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-00000000000b","role":"authenticated"}', true);
 select lives_ok($$insert into public.broker_accounts (name) values ('甲')$$, '不同使用者可以用相同的名稱');
-select is(pg_temp.default_names(), '甲', 'B 的第一個台股帳戶是 B 的預設');
+select is(pg_temp.default_names('TW'), '甲', 'B 的第一個台股帳戶是 B 的預設');
 
 reset role;
-select is((select count(*)::int from public.broker_accounts where is_default), 2, 'A、B 各有一個預設');
+select is(
+  (select string_agg(user_id::text || market, ',' order by user_id, market) from public.broker_accounts
+    where is_default and user_id in ('00000000-0000-0000-0000-00000000000a', '00000000-0000-0000-0000-00000000000b')),
+  '00000000-0000-0000-0000-00000000000aTW,00000000-0000-0000-0000-00000000000aUS,00000000-0000-0000-0000-00000000000bTW',
+  'A 的台股、美股各有一個預設，B 只有台股');
 select throws_ok(
-  $$alter table public.broker_accounts disable trigger user;
-    update public.broker_accounts set is_default = true where user_id = '00000000-0000-0000-0000-00000000000a' and market = 'TW'$$,
-  '23505', null, '就算沒有 trigger，資料庫也擋下第二個預設');
+  format($$alter table public.broker_accounts disable trigger user;
+    update public.broker_accounts set is_default = true where user_id = '00000000-0000-0000-0000-00000000000a' and market = %L$$, market),
+  '23505', null, '就算沒有 trigger，資料庫也擋下第二個預設：' || market)
+from (values ('TW'), ('US')) as t (market);
 
 -- 兩個裝置同時儲存：先排隊、再鎖列，才不會互相鎖住
 select is(pg_temp.queue_locks_taken('00000000-0000-0000-0000-0000000000c1', 'insert into public.broker_accounts (name) select name from public.broker_accounts where false'),
