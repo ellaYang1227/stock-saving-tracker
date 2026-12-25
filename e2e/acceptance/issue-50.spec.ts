@@ -4,7 +4,8 @@ import { DEV_URL } from '../../playwright.config.ts'
 // https://github.com/ellaYang1227/stock-saving-tracker/issues/50
 // 底部視窗表單：送出失敗時錯誤顯示在視窗內「儲存」上方
 //
-// 範例畫面 /dev/components 只在本機開發時註冊，建置後的檔案不含它（#41 T14），
+// 範例畫面 /dev/components 只在本機開發時註冊，建置後的檔案不含它
+// （https://github.com/ellaYang1227/stock-saving-tracker/issues/41〈驗收測試〉T14），
 // 所以這個檔案連 playwright.config.ts 的開發伺服器（DEV_URL，已清空 Supabase 設定），不連任何 Supabase、不寫入資料。
 //
 // 範例畫面的約定（issue〈驗收測試〉前置條件，Ella 2026-12-23 確認）：
@@ -30,6 +31,30 @@ function toastText(page: Page, text: string) {
   return page
     .getByText(text, { exact: true })
     .and(page.locator(':not([role="status"] *):not([role="alert"] *)'))
+}
+
+/**
+ * 在頁面裡計時：提示卡從出現到消失幾毫秒。要在觸發前呼叫，回傳的函式等到消失後給結果。
+ * 不從測試端計時，機器忙的時候測試端的等待會變長，量到的時間不準
+ */
+async function watchToast(page: Page, text: string) {
+  const watch = await page.evaluateHandle((title) => {
+    const isShown = () =>
+      [...document.querySelectorAll('b')].some((el) => el.textContent === title && !el.closest('[role="status"], [role="alert"]'))
+    const duration = new Promise<number>((resolve) => {
+      let shownAt: number | null = null
+      const observer = new MutationObserver(() => {
+        if (shownAt === null && isShown()) shownAt = performance.now()
+        else if (shownAt !== null && !isShown()) {
+          observer.disconnect()
+          resolve(performance.now() - shownAt)
+        }
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+    return { duration }
+  }, text)
+  return () => watch.evaluate(({ duration }) => duration)
 }
 
 function sheet(page: Page) {
@@ -147,7 +172,7 @@ async function contrastOnSheet(text: Locator) {
   })
 }
 
-test.describe('#50 底部視窗表單的送出錯誤', () => {
+test.describe('底部視窗表單的送出錯誤', () => {
   test('T1 AC1：送出失敗時錯誤卡在視窗內「儲存」正上方，畫面下方沒有錯誤提示卡', async ({ page }) => {
     await openDemo(page)
     const dialog = await failOnce(page)
@@ -283,6 +308,7 @@ test.describe('#50 底部視窗表單的送出錯誤', () => {
     await setResult(page, '成功')
     const dialog = await openSheet(page)
     await dialog.getByRole('textbox', { name: /帳戶名稱/ }).fill('國泰證券')
+    const shownFor = await watchToast(page, '已新增券商帳戶')
     await dialog.getByRole('button', { name: '儲存' }).click()
 
     await expect(dialog, '成功時視窗關閉').toBeHidden({ timeout: SUBMIT_TIMEOUT })
@@ -295,9 +321,10 @@ test.describe('#50 底部視窗表單的送出錯誤', () => {
     expect(tabBar).not.toBeNull()
     if (tabBar) expect(toast.bottom, '在分頁列上方').toBeLessThanOrEqual(tabBar.y + 0.5)
 
-    await page.waitForTimeout(2000)
-    await expect(toastTitle, '還沒到 3 秒').toBeVisible()
-    await expect(toastTitle, '3 秒後消失').toBeHidden({ timeout: 3000 })
+    await expect(toastTitle, '3 秒後消失').toBeHidden({ timeout: 10_000 })
+    const duration = await shownFor()
+    expect(duration, '還沒到 3 秒不會消失').toBeGreaterThan(2900)
+    expect(duration, '3 秒後消失').toBeLessThan(5000)
   })
 
   test('T4 AC5：頁內表單送出失敗仍用畫面下方的錯誤提示卡', async ({ page }) => {
