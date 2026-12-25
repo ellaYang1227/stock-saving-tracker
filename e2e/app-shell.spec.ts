@@ -24,6 +24,20 @@ test.describe('App 外框與分頁列', () => {
     }
   })
 
+  // 原型下方的 16px 就是手勢列的位置，不能再加一次安全區高度
+  for (const { inset, height, name } of [
+    { inset: 34, height: 78, name: '有手勢列' },
+    { inset: 0, height: 62, name: '沒有手勢列' },
+  ]) {
+    test(`${name}時分頁列高 ${height}px，下方沒有多餘留白`, async ({ page }) => {
+      const client = await page.context().newCDPSession(page)
+      await client.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: inset } })
+      await page.goto('/')
+      const box = await page.getByRole('navigation', { name: '主選單' }).boundingBox()
+      expect(box?.height).toBeCloseTo(height, 0)
+    })
+  }
+
   test('每個分頁都沒有整頁水平捲軸', async ({ page }) => {
     for (const path of ['/', '/dividends', '/research', '/calculator', '/settings']) {
       await page.goto(path)
