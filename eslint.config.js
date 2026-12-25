@@ -31,6 +31,20 @@ export default defineConfig([
     languageOptions: { globals: globals.browser },
   },
   {
+    // 頁面與功能不自己寫原生的按鈕、欄位、視窗，用 src/components 的共用元件；
+    // 真的不能用時加 eslint-disable-next-line，並在 -- 後面寫原因
+    files: ['src/{app,pages,features}/**/*.tsx'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXOpeningElement[name.name=/^(button|input|select|textarea|dialog)$/]',
+          message: '用 src/components 的共用元件（ui/Button、form/、sheet/）；沒有適合的就先做成共用元件',
+        },
+      ],
+    },
+  },
+  {
     // 設定檔與腳本不在 tsconfig 裡，不做需要型別的檢查
     files: ['**/*.{js,mjs}'],
     extends: [tseslint.configs.disableTypeChecked],

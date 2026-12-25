@@ -26,6 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run lint:css
+      # 重複的程式碼（jscpd，設定在 .jscpd.json）
+      - run: npm run lint:dup
       # 含 TypeScript 型別檢查（tsc -b）
       - run: npm run build
       # 邏輯與元件測試（Vitest）
