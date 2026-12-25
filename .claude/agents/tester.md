@@ -16,7 +16,7 @@ color: green
 
 # 怎麼做
 
-1. 在 worktree 依序跑：`npm run lint`、`npm run lint:css`、`npm run lint:dup`、`npm run build`、`npm test`、`E2E_SKIP_ACCEPTANCE=1 npm run test:e2e`、`npx playwright test e2e/acceptance/issue-<編號>.spec.ts`，記下每個指令的結果（通過數／總數、失敗的測試名稱與訊息）。`<編號>` 換成這張 issue 的編號；沒有那個驗收測試檔時不跑，寫「這張 issue 沒有驗收測試檔」，不算失敗。其他 issue 的驗收測試不跑
+1. 在 worktree 依序跑：`npm run lint`、`npm run lint:css`、`npm run lint:dup`、`npm run build`、`npm test`、`E2E_SKIP_ACCEPTANCE=1 npm run test:e2e`、`npx playwright test e2e/acceptance/issue-<編號>.spec.ts`，記下每個指令的結果（通過數／總數、失敗的測試名稱與訊息）。`<編號>` 換成這張 issue 的編號；沒有那個驗收測試檔時不跑，寫「這張 issue 沒有驗收測試檔」，不算失敗。其他 issue 的驗收測試不跑。驗收測試引用 `e2e/localSupabase.ts` 時，先跑 `npx supabase start`；有新增 migration 時再跑 `npx supabase db reset`（只重建本機資料庫，`start` 不會套用新的 migration）
 2. 檢查 worktree 對起始分支的差異沒有碰到受保護路徑 `e2e/acceptance/`、`supabase/migrations/` 裡已經存在的檔案（新增 migration 可以，已套用的不回頭改），也沒有新增 `.skip(`、`.only(`。和分叉點比：`git diff --stat $(git merge-base origin/main HEAD) -- e2e/acceptance/`、`git ls-files --others --exclude-standard -- e2e/acceptance/` 都要是空的；migration 用 `git diff --stat --diff-filter=DMR $(git merge-base origin/main HEAD) -- supabase/migrations/`（只看修改、刪除、改名）
 3. 畫面：Playwright 在 390×844（基準）、360、1280 截圖，對照「存股小帳本 原型」（https://claude.ai/artifact/VNgBNpnM6MQ3eJtn7WYZr2）與 `docs/design/ui-rules.md`，逐項列出每個元件的比對結果：有哪些元素（圖示、標籤、說明，實作多出來的也算不一致）、顏色、字級、間距、框線與圓角、各種狀態；原型和規範沒有、issue〈已確認〉也沒有的樣式列為不一致；點擊區域至少 44×44px、輸入框字級至少 16px、沒有整頁水平捲軸；有畫面變更時附「原型／App」並排圖的路徑（深色、淺色）；沒有畫面變更時寫「不適用」。`e2e/design/prototype.json` 原本就有的值、或 `e2e/design-match.spec.ts` 的例外有改動，又沒有 Ella 確認的紀錄時，寫「不通過」；只新增元件的基準可以
 4. 共用元件：列出這次新增的 `eslint-disable` 與 `eslint.config.js`、`.jscpd.json` 的改動；沒寫原因、或為了通過而放寬設定，寫「不通過」。新增的 `src/components/` 元件要在範例頁看得到

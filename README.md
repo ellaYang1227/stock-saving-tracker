@@ -181,7 +181,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
 | 前端元件與邏輯 | ⚠️ Vitest＋Testing Library（jsdom），目前只有共用表單、提示卡；測試檔放在被測檔旁邊，命名 `*.test.ts(x)` |
 | 畫面與操作 | ⚠️ Playwright，390×844（基準）、360、1280 三種寬度；目前只有 App 外框與分頁列（跑在建置後的檔案）、底部視窗表單送出失敗時的焦點與紅框、欄位聚焦的外框、共用元件和原型的尺寸與顏色比對（用到範例畫面，跑在開發伺服器），放 `e2e/`。每張功能卡的驗收測試放 `e2e/acceptance/`，檔名帶 issue 編號 |
-| 需要登入、資料庫的畫面 | ⚠️ 用 `e2e/localSupabase.ts` 的 `test`：開發伺服器連本機 Supabase（要先 `npx supabase start`），每個測試建立一個已登入的測試使用者，結束後刪除；不是本機的網址會直接失敗，不會連到正式專案。目前只有它的自我檢查 `e2e/local-supabase.spec.ts` |
+| 需要登入、資料庫的畫面 | ⚠️ 用 `e2e/localSupabase.ts` 的 `test`：開發伺服器連本機 Supabase（要先 `npx supabase start`），每個測試建立一個已登入的測試使用者，結束後刪除；不是本機的網址會直接失敗，不會連到正式專案。目前有它的自我檢查 `e2e/local-supabase.spec.ts` 與 US-1.4 的驗收測試（功能還沒做，還不會通過） |
 | 已完成的功能卡（US-0.1～US-0.4）的驗收測試 | ❌ 沒有補，之後改到時再補 |
 | 排程程式（Edge Function） | ⚠️ 時段日期、備援延遲門檻、三處時段一致、每日檢查的通知內容有單元測試（`slots.test.ts`、`slots.consistency.test.ts`、`daily-check/report.test.ts`），CI 的「lint 與建置」會跑，連同 `index.ts` 的型別檢查。本機要跑時執行 `npx deno test --allow-read supabase/functions`；其他在本機用 `functions serve` 以 curl 實測 |
 

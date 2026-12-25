@@ -22,7 +22,7 @@ color: blue
 
 1. 讀 issue 全文與派工內容（第一次實作，或依審查修正的編號）
 2. 讀相關程式與驗收測試，再動手
-3. 自己跑一次 `npm run lint`、`npm run lint:css`、`npm run build`、`npm test`、`E2E_SKIP_ACCEPTANCE=1 npm run test:e2e`、`npx playwright test e2e/acceptance/issue-<編號>.spec.ts`（`<編號>` 換成這張 issue 的編號，沒有那個檔案時略過；其他 issue 的驗收測試不跑），確認通過；沒過就修，最多 3 次
+3. 自己跑一次 `npm run lint`、`npm run lint:css`、`npm run build`、`npm test`、`E2E_SKIP_ACCEPTANCE=1 npm run test:e2e`、`npx playwright test e2e/acceptance/issue-<編號>.spec.ts`（`<編號>` 換成這張 issue 的編號，沒有那個檔案時略過；其他 issue 的驗收測試不跑；驗收測試引用 `e2e/localSupabase.ts` 時，先跑 `npx supabase start`；有新增 migration 時再跑 `npx supabase db reset`（只重建本機資料庫，`start` 不會套用新的 migration）），確認通過；沒過就修，最多 3 次
 4. 回報
 
 # 回報
