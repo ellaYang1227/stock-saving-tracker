@@ -57,7 +57,7 @@ function ToastCard({ toast }: { toast: Toast }) {
         <Button
           ref={actionRef}
           size="sm"
-          variant={isError ? 'danger' : 'acc'}
+          variant={isError ? 'err' : 'acc'}
           className="z-10 shrink-0"
           onClick={() => {
             dismiss(id)

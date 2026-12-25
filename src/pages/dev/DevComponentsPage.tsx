@@ -14,6 +14,7 @@ import { ConfirmSheet } from '@/components/sheet/ConfirmSheet'
 import { QueryState } from '@/components/state/QueryState'
 import { useToast } from '@/components/toast/useToast'
 import { Button, TextButton } from '@/components/ui/Button'
+import { Card } from '@/components/ui/Card'
 import { ChevronRightIcon } from '@/components/ui/Icons'
 import { throwFormError, type ConstraintMap } from '@/lib/dbErrors'
 
@@ -27,6 +28,9 @@ export default function DevComponentsPage() {
       <h1 className="text-2xl font-bold">共用元件範例</h1>
       <p className="mt-1 text-[13px] text-mute">只在本機開發時開得到，不進正式站。</p>
       <ButtonsDemo />
+      <Section title="卡片">
+        <Card className="p-4">卡片內容</Card>
+      </Section>
       <FormDemo />
       <DataStateDemo />
       <ToastDemo />
@@ -60,6 +64,7 @@ function DemoSelect<T extends string>({
   return (
     <label className="mb-3 block">
       <span className="mb-1 block text-[13px] text-mute">{label}</span>
+      {/* eslint-disable-next-line no-restricted-syntax -- 範例頁的切換選單不屬於表單，SelectField 要放在 Form 裡 */}
       <select
         className={`${fieldControlClass('md')} appearance-none`}
         value={value}

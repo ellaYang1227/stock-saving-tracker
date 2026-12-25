@@ -15,6 +15,9 @@
   --color-surface: var(--surface);
   --color-surface-card: var(--surface-card);
   --color-surface-line: var(--surface-line);
+  --color-surface-nav: var(--surface-nav);
+  --shadow-card: var(--card-shadow);
+  --text-shadow-tab: var(--tab-shadow);
   --color-acc-solid: var(--acc-solid);
   --color-danger-solid: var(--danger-solid);
   --color-primary-tint: var(--primary-tint);
@@ -63,6 +66,16 @@
   --surface-card: rgb(255 255 255 / 80%);
   --surface: #fff;
   --surface-line: transparent;
+  --card-shadow: 0 6px 18px rgb(47 107 255 / 6%);
+
+  /* 底部分頁列；深色選中的文字有淡光 */
+  --surface-nav: rgb(255 255 255 / 90%);
+  --tab-shadow: none;
+
+  /* 頁面背景：右上藍、左側藍綠的淡漸層 */
+  --page-glow:
+    radial-gradient(380px 300px at 85% -60px, rgb(47 107 255 / 12%), transparent 70%),
+    radial-gradient(300px 240px at 0% 45%, rgb(34 211 238 / 12%), transparent 70%);
 
   /* 次要按鈕（淡藍底加框）、狀態圖示底 */
   --primary-tint: rgb(47 107 255 / 12%);
@@ -102,6 +115,12 @@
     --surface-card: rgb(255 255 255 / 5%);
     --surface: #13161e;
     --surface-line: rgb(148 180 255 / 16%);
+    --card-shadow: none;
+    --surface-nav: rgb(7 10 18 / 85%);
+    --tab-shadow: 0 0 10px rgb(125 211 252 / 35%);
+    --page-glow:
+      radial-gradient(420px 320px at 85% -60px, rgb(91 140 255 / 25%), transparent 70%),
+      radial-gradient(300px 260px at 0% 40%, rgb(34 211 238 / 16%), transparent 70%);
     --primary-tint: rgb(91 140 255 / 16%);
     --primary-line: rgb(125 211 252 / 35%);
     --up-tint: rgb(255 107 107 / 16%);
@@ -117,6 +136,16 @@
 body {
   background: var(--bg);
   color: var(--ink);
+}
+
+/* 漸層固定在畫面上、不跟著捲動；iPhone 不支援 background-attachment: fixed，所以用一層固定的底 */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--page-glow);
+  pointer-events: none;
 }
 
 /* 按鈕文字以字本身的高度置中，不受字型上下留白影響；不支援的瀏覽器退回一般置中 */

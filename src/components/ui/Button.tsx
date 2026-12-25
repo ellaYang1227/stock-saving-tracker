@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes, Ref } from 'react'
 import { Spinner } from '@/components/ui/Spinner'
 
-export type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'danger' | 'acc'
+export type ButtonVariant = 'primary' | 'secondary' | 'neutral' | 'danger' | 'acc' | 'err'
 export type ButtonSize = 'md' | 'sm'
 
 const VARIANT_CLASS: Record<ButtonVariant, string> = {
@@ -11,9 +11,10 @@ const VARIANT_CLASS: Record<ButtonVariant, string> = {
   secondary: 'border-[1.5px] border-primary-line bg-primary-tint text-accent',
   // 確認視窗的取消類按鈕（灰玻璃）
   neutral: 'border-[1.5px] border-neutral-line bg-neutral-tint text-neutral-text',
-  danger: 'bg-danger-solid text-white shadow-[inset_0_0_0_1px_var(--danger-ring)]',
-  // 藍綠實心，用在提示卡裡
+  danger: 'bg-danger-solid text-white',
+  // 用在提示卡裡：藍綠、紅色實心，深色模式加一條畫在裡面的細框
   acc: 'bg-acc-solid text-white shadow-[inset_0_0_0_1px_var(--acc-ring)]',
+  err: 'bg-danger-solid text-white shadow-[inset_0_0_0_1px_var(--danger-ring)]',
 }
 
 const SIZE_CLASS: Record<ButtonSize, string> = {
@@ -46,7 +47,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 font-bold whitespace-nowrap disabled:opacity-70 aria-disabled:cursor-progress aria-disabled:opacity-70 ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 rounded-xl px-3 font-bold whitespace-nowrap disabled:opacity-70 aria-disabled:cursor-progress aria-disabled:opacity-75 ${VARIANT_CLASS[variant]} ${SIZE_CLASS[size]} ${className}`}
       aria-disabled={busy || undefined}
       aria-busy={busy || undefined}
       onClick={(event) => {
