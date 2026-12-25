@@ -1,22 +1,30 @@
 import { readFile } from 'node:fs/promises'
 import { expect, type Locator, type Page } from '@playwright/test'
 import {
+  BROWSER_ARGS,
   createRecorder,
   recordSheetEdges,
   recordStateBox,
   recordToast,
+  TOASTS,
   type Look,
   type Measured,
+  type Recorder,
   type Theme,
 } from './design/look.ts'
 import { test } from './devServer.ts'
 
-// 範例頁（/dev/components）的共用元件和原型逐項比對：尺寸與間距差超過 1px，或顏色、字級、粗細、圓角、框線、陰影不同就失敗。
-// 基準 design/prototype.json 是從原型量出來的，不手動改；原型改了用 design/measure-prototype.ts 重量
+// 範例頁（/dev/components）的共用元件和原型逐項比對：高度、行高、內距、間距差超過 1px，或字級、粗細、字距、圓角、
+// 框線、顏色、陰影不同就失敗。基準 design/prototype.json 是從原型量出來的，不手動改。
+// 新的共用元件：design/measure-prototype.ts 和這裡都要加，再重跑腳本新增基準；只加一邊會失敗。
+// 沒有自動比對、要看「原型／App」並排圖的：圖示的圖形與線條粗細、下拉選單的箭頭、sm 欄位（原型只有文字說明）、
+// 骨架的排列、送出中的按鈕、頁面標題的位置
 test.describe.configure({ timeout: 90_000 })
-test.use({ deviceScaleFactor: 2, contextOptions: { reducedMotion: 'reduce' } })
+test.use({ launchOptions: { args: BROWSER_ARGS }, contextOptions: { reducedMotion: 'reduce' } })
 
 const TOLERANCE_PX = 1
+/** 只有這幾項和間距容許差 1px，其他要完全相同 */
+const TOLERANT_PROPERTIES = ['height', 'width', 'lineHeight', 'paddingLeft', 'paddingRight']
 
 /** 和原型不同、照這裡的值比對；要新增例外先問 Ella，確認後寫上日期 */
 const EXCEPTIONS: Record<string, Look> = {
@@ -26,45 +34,42 @@ const EXCEPTIONS: Record<string, Look> = {
   '動作選單／列': { height: 70.5 },
 }
 
-async function measureApp(page: Page, devUrl: string): Promise<Measured> {
-  await page.goto(new URL('/dev/components', devUrl).href)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('共用元件範例', { timeout: 30_000 })
-  const recorder = createRecorder()
-  const { look, gap } = recorder
-  const section = (title: string) =>
-    page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
-  const button = (parent: Locator, name: string) => parent.getByRole('button', { name, exact: true })
+const section = (page: Page, title: string) =>
+  page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
+const button = (parent: Locator, name: string) => parent.getByRole('button', { name, exact: true })
 
+async function measureButtons({ look }: Recorder, page: Page) {
+  const buttons = section(page, '按鈕')
   await look('頁面標題', 'text', page.getByRole('heading', { level: 1 }))
-
-  const buttons = section('按鈕')
   await look('主要按鈕', 'control', button(buttons, '主要'))
   await look('次要按鈕', 'control', button(buttons, '次要'))
   await look('刪除按鈕', 'control', button(buttons, '刪除'))
   await look('純文字按鈕', 'control', button(buttons, '純文字按鈕'))
-  await look('卡片', 'box', section('卡片').getByText('卡片內容'))
+  await look('卡片', 'box', section(page, '卡片').getByText('卡片內容'))
+}
 
-  const form = section('表單').locator('form')
-  const [name, fee] = [form.getByLabel('帳戶名稱'), form.getByLabel('手續費折數')]
+async function measureFields({ look, gap }: Recorder, page: Page) {
+  const form = section(page, '表單').locator('form')
   const labels = form.locator('label > span:first-child')
+  const [name, select] = [form.getByLabel('帳戶名稱'), form.getByLabel('市場')]
   await look('欄位標籤', 'text', labels.first())
   await look('輸入框', 'control', name)
+  await look('下拉選單', 'control', select)
   await gap('標籤到輸入框', [labels.first(), 'bottom'], [name, 'top'])
   await gap('欄位之間', [name, 'bottom'], [labels.nth(1), 'top'])
   await name.focus()
   await look('輸入框（聚焦）', 'control', name)
-  await fee.focus()
+  await select.focus()
+  await look('下拉選單（聚焦）', 'control', select)
   const error = form.getByText('請輸入帳戶名稱')
   await look('輸入框（錯誤）', 'control', name)
   await look('錯誤文字', 'text', error)
   await gap('輸入框到錯誤文字', [name, 'bottom'], [error, 'top'])
+}
 
-  const tabs = page.getByRole('navigation', { name: '主選單' })
-  await look('分頁列', 'box', tabs)
-  await look('分頁（未選）', 'text', tabs.getByRole('link').first())
-
-  const states = section('資料狀態')
-  for (const [value, stateName, title] of [
+async function measureStates(recorder: Recorder, page: Page) {
+  const states = section(page, '資料狀態')
+  for (const [value, name, title] of [
     ['empty', '沒有資料', '還沒有持股'],
     ['error', '載入失敗', '無法載入資料'],
   ] as const) {
@@ -72,7 +77,7 @@ async function measureApp(page: Page, devUrl: string): Promise<Measured> {
     const heading = states.getByText(title, { exact: true })
     await expect(heading).toBeVisible()
     const card = heading.locator('..')
-    await recordStateBox(recorder, stateName, {
+    await recordStateBox(recorder, name, {
       card,
       badge: card.locator('> div').first(),
       icon: card.locator('> div > svg'),
@@ -82,95 +87,129 @@ async function measureApp(page: Page, devUrl: string): Promise<Measured> {
     })
   }
   await states.getByLabel('狀態').selectOption('loading')
-  await look('骨架', 'box', states.locator('[role=status] i').first())
+  await recorder.look('骨架', 'box', states.locator('[role=status] i').first())
+}
 
-  const toasts = section('提示卡')
-  for (const [toastName, trigger] of [
-    ['成功', '成功'],
-    ['一般＋說明', '成功＋說明'],
-    ['錯誤', '錯誤'],
-    ['錯誤＋說明', '錯誤＋說明'],
-    ['帶按鈕', '帶按鈕（藍綠）'],
-    ['帶按鈕（紅）', '帶按鈕（紅）'],
-    ['帶按鈕＋說明', '帶按鈕＋說明'],
-  ] as const) {
+/** 範例頁觸發每種提示卡的按鈕，順序和 TOASTS 相同 */
+const TOAST_TRIGGERS = [
+  '成功',
+  '成功＋說明',
+  '錯誤',
+  '錯誤＋說明',
+  '帶按鈕（藍綠）',
+  '帶按鈕（紅）',
+  '帶按鈕＋說明',
+  '帶按鈕＋說明（紅）',
+]
+
+async function measureToasts(recorder: Recorder, page: Page) {
+  const card = page.locator('div.border:has(> svg):has(> div > b)')
+  for (const [index, { name, hasDescription, hasButton, hasClose }] of TOASTS.entries()) {
     // 重新整理讓畫面上只有這一張，不用等前一張消失
     await page.reload()
-    await button(toasts, trigger).click()
-    const card = page.locator('div.border:has(> svg):has(> div > b)')
+    await button(section(page, '提示卡'), TOAST_TRIGGERS[index] ?? name).click()
     await expect(card).toHaveCount(1)
-    const close = card.getByRole('button', { name: /關閉/ })
-    await recordToast(recorder, `提示卡 ${toastName}`, {
+    await recordToast(recorder, `提示卡 ${name}`, {
       card,
       title: card.locator('b'),
-      description: toastName.includes('說明') ? card.locator('b + *') : undefined,
-      button: toastName.includes('按鈕') ? card.getByRole('button', { name: /^(更新|再試一次)$/ }) : undefined,
-      close: (await close.count()) > 0 ? close.locator('svg') : undefined,
+      description: hasDescription ? card.locator('b + *') : undefined,
+      button: hasButton ? card.getByRole('button', { name: /^(更新|再試一次)$/ }) : undefined,
+      close: hasClose ? card.getByRole('button', { name: /關閉/ }).locator('svg') : undefined,
     })
   }
-
   await page.reload()
-  const sheets = section('確認視窗與動作選單')
+}
+
+async function measureConfirm(recorder: Recorder, page: Page) {
+  const { look, gap } = recorder
   const sheet = page.locator('dialog[open]')
-  await button(sheets, '刪除帳戶').click()
   const [title, description] = [sheet.getByRole('heading'), sheet.locator('p')]
   const [cancel, remove] = [button(sheet, '取消'), button(sheet, '刪除')]
+  await button(section(page, '確認視窗與動作選單'), '刪除帳戶').click()
   await look('確認視窗／標題', 'text', title)
   await look('確認視窗／說明', 'text', description)
   await look('確認視窗／取消', 'control', cancel)
   await look('確認視窗／刪除', 'control', remove)
-  // 內容區在上緣框線裡面
-  await recordSheetEdges(recorder, '確認視窗', sheet.locator('> div'), title, remove)
+  await recordSheetEdges(recorder, '確認視窗', sheet, title, remove)
   await gap('確認視窗：標題到說明', [title, 'bottom'], [description, 'top'])
   await gap('確認視窗：說明到按鈕', [description, 'bottom'], [cancel, 'top'])
   await gap('確認視窗：兩顆按鈕之間', [cancel, 'right'], [remove, 'left'])
   await cancel.click()
+}
 
-  await button(sheets, '動作選單').click()
+async function measureActionSheet(recorder: Recorder, page: Page) {
+  const { look, gap } = recorder
+  const sheet = page.locator('dialog[open]')
+  const [title, cancel] = [sheet.getByRole('heading'), button(sheet, '取消')]
   const rows = sheet.getByRole('button').filter({ has: page.locator('small') })
+  await button(section(page, '確認視窗與動作選單'), '動作選單').click()
   await look('底部視窗', 'box', sheet)
+  await look('底部視窗遮罩', 'box', sheet, '::backdrop')
+  await look('動作選單／標題', 'text', title)
   await look('動作選單／列', 'box', rows.first())
   await look('動作選單／列標題', 'text', rows.first().locator('b'))
   await look('動作選單／列說明', 'text', rows.first().locator('small'))
   await look('動作選單／箭頭', 'icon', rows.first().locator('svg'))
+  await look('動作選單／刪除列標題', 'text', rows.last().locator('b'))
+  await expect(rows.last().locator('svg'), '刪除列沒有箭頭').toHaveCount(0)
   await look('動作選單／取消', 'control', cancel)
-  await recordSheetEdges(recorder, '動作選單', sheet.locator('> div'), title, cancel)
+  await recordSheetEdges(recorder, '動作選單', sheet, title, cancel)
   await gap('動作選單：標題到第一列', [title, 'bottom'], [rows.first(), 'top'])
   await gap('動作選單：列到取消', [rows.last(), 'bottom'], [cancel, 'top'])
-  await look('底部視窗遮罩', 'box', sheet, '::backdrop')
-
-  // 範例頁不在分頁裡，選取的樣子到總覽頁量
-  await page.goto(devUrl)
-  const selected = tabs.getByRole('link', { name: '總覽' })
-  await look('分頁（選取）', 'text', selected)
-  await look('分頁／圖示', 'icon', selected.locator('svg'))
-  await gap('分頁列：上緣到圖示', [tabs, 'top'], [selected.locator('svg'), 'top'])
-  return recorder.measured
 }
 
-const isSame = (expected: string | number, actual: string | number | undefined) =>
-  typeof expected === 'number' && typeof actual === 'number'
-    ? Math.abs(expected - actual) <= TOLERANCE_PX
-    : expected === actual
+/** 範例頁不在分頁裡，到總覽頁才有選取的分頁 */
+async function measureTabs({ look, gap }: Recorder, page: Page, devUrl: string) {
+  await page.goto(devUrl)
+  const tabs = page.getByRole('navigation', { name: '主選單' })
+  const selected = tabs.getByRole('link', { name: '總覽' })
+  await look('分頁列', 'box', tabs)
+  await look('分頁（選取）', 'text', selected)
+  await look('分頁（未選）', 'text', tabs.getByRole('link', { name: '設定' }))
+  await look('分頁／圖示', 'icon', selected.locator('svg'))
+  await gap('分頁列：上緣到圖示', [tabs, 'top'], [selected.locator('svg'), 'top'])
+}
 
-/** 一行一個不同的地方，失敗訊息直接看得出哪個元件差多少 */
+const isWithinTolerance = (expected: string | number | undefined, actual: string | number | undefined) =>
+  typeof expected === 'number' && typeof actual === 'number' && Math.abs(expected - actual) <= TOLERANCE_PX
+
+/** 一行一個不同的地方，失敗訊息直接看得出哪個元件差多少；只有一邊量到的也算不同 */
 function listDifferences(prototype: Measured, app: Measured): string[] {
+  const unmatched = [
+    ...Object.keys(EXCEPTIONS).filter((name) => !(name in prototype.looks)),
+    ...Object.keys(app.looks).filter((name) => !(name in prototype.looks)),
+    ...Object.keys(app.gaps).filter((name) => !(name in prototype.gaps)),
+  ].map((name) => `${name}：基準沒有這一項`)
   const looks = Object.entries(prototype.looks).flatMap(([name, look]) =>
     Object.entries({ ...look, ...EXCEPTIONS[name] })
-      .filter(([property, expected]) => !isSame(expected, app.looks[name]?.[property]))
+      .filter(([property, expected]) => {
+        const actual = app.looks[name]?.[property]
+        return !(expected === actual || (TOLERANT_PROPERTIES.includes(property) && isWithinTolerance(expected, actual)))
+      })
       .map(([property, expected]) => `${name} ${property}：原型 ${expected}，App ${app.looks[name]?.[property] ?? '沒有量'}`),
   )
   const gaps = Object.entries(prototype.gaps)
-    .filter(([name, expected]) => !isSame(expected, app.gaps[name]))
+    .filter(([name, expected]) => !isWithinTolerance(expected, app.gaps[name]))
     .map(([name, expected]) => `${name}：原型 ${expected}，App ${app.gaps[name] ?? '沒有量'}`)
-  return [...looks, ...gaps]
+  return [...unmatched, ...looks, ...gaps]
 }
 
 for (const theme of ['light', 'dark'] satisfies Theme[]) {
   test(`共用元件和原型一致（${theme === 'light' ? '淺色' : '深色'}）`, async ({ page, devUrl }) => {
     await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' })
+    await page.goto(new URL('/dev/components', devUrl).href)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('共用元件範例', { timeout: 30_000 })
+    const recorder = createRecorder()
+    await measureButtons(recorder, page)
+    await measureFields(recorder, page)
+    await measureStates(recorder, page)
+    await measureToasts(recorder, page)
+    await measureConfirm(recorder, page)
+    await measureActionSheet(recorder, page)
+    await measureTabs(recorder, page, devUrl)
+
     const file = await readFile(new URL('design/prototype.json', import.meta.url), 'utf8')
     const prototype = JSON.parse(file) as Record<Theme, Measured>
-    expect(listDifferences(prototype[theme], await measureApp(page, devUrl))).toEqual([])
+    expect(listDifferences(prototype[theme], recorder.measured)).toEqual([])
   })
 }

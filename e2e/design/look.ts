@@ -2,14 +2,29 @@ import type { Locator } from '@playwright/test'
 
 /**
  * 要比對的種類：
- * box 外框（高度、底色、框線、圓角、陰影）、text 文字（字級、粗細、行高、顏色）、
- * control 按鈕與欄位（外框＋字級、粗細、顏色）、icon 圖示（寬高、顏色）
+ * box 外框（高度、底色、上下框線、圓角、陰影）、text 文字（字級、粗細、行高、字距、顏色、光暈）、
+ * control 按鈕與欄位（外框＋左右內距、字級、粗細、顏色）、icon 圖示（寬高、顏色）
  */
 export type Kind = 'box' | 'text' | 'control' | 'icon'
 export type Look = Record<string, string | number>
 /** 一個主題量到的結果：looks 是元件的樣子，gaps 是元件之間的距離（px） */
 export type Measured = { looks: Record<string, Look>; gaps: Record<string, number> }
 export type Theme = 'light' | 'dark'
+
+/** 用真的 2 倍像素畫，1.5px 的框才不會被算成 1px */
+export const BROWSER_ARGS = ['--force-device-scale-factor=2']
+
+/** 提示卡的種類，順序和原型設計規範〈提示卡〉的圖相同 */
+export const TOASTS = [
+  { name: '成功', hasDescription: false, hasButton: false, hasClose: false },
+  { name: '一般＋說明', hasDescription: true, hasButton: false, hasClose: false },
+  { name: '錯誤', hasDescription: false, hasButton: false, hasClose: true },
+  { name: '錯誤＋說明', hasDescription: true, hasButton: false, hasClose: true },
+  { name: '帶按鈕', hasDescription: false, hasButton: true, hasClose: true },
+  { name: '帶按鈕（紅）', hasDescription: false, hasButton: true, hasClose: true },
+  { name: '帶按鈕＋說明', hasDescription: true, hasButton: true, hasClose: true },
+  { name: '帶按鈕＋說明（紅）', hasDescription: true, hasButton: true, hasClose: true },
+]
 
 /** 在瀏覽器裡讀出元件實際畫出來的樣子；原型與 App 用同一套量法，寫法不同但畫面相同時結果一樣 */
 function readLook(element: Element, { kind, pseudo }: { kind: Kind; pseudo?: string }): Look {
@@ -32,6 +47,16 @@ function readLook(element: Element, { kind, pseudo }: { kind: Kind; pseudo?: str
     .filter((shadow) => !shadow.startsWith('none'))
     .join(' + ')
 
+  // 透明的框看不到，當成沒有框；有漸層時框會透出漸層，照樣算
+  const readBorder = (width: string, color: string) => {
+    const isVisible = round(width) > 0 && (toRgba(color) !== 'none' || style.backgroundImage !== 'none')
+    return { width: isVisible ? round(width) : 0, color: isVisible ? toRgba(color) : 'none' }
+  }
+  const [borderTop, borderBottom] = [
+    readBorder(style.borderTopWidth, style.borderTopColor),
+    readBorder(style.borderBottomWidth, style.borderBottomColor),
+  ]
+
   const text: Look = { fontSize: round(style.fontSize), fontWeight: style.fontWeight, color: toRgba(style.color) }
   const gradient = colorsIn(style.backgroundImage)
   // 不透明的漸層會蓋住底色，底色寫什麼都看不到
@@ -41,17 +66,20 @@ function readLook(element: Element, { kind, pseudo }: { kind: Kind; pseudo?: str
     height: round(height),
     background: isCovered ? 'none' : toRgba(style.backgroundColor),
     gradient,
-    borderWidth: round(style.borderTopWidth),
-    borderColor: round(style.borderTopWidth) === 0 ? 'none' : toRgba(style.borderTopColor),
+    borderWidth: borderTop.width,
+    borderColor: borderTop.color,
+    borderBottomWidth: borderBottom.width,
+    borderBottomColor: borderBottom.color,
     // 超過一半高就是全圓，50% 和 999px 畫出來一樣
     radius: radius > 0 && radius >= height / 2 ? 999 : radius,
     shadow: shadows || 'none',
   }
   // 沒有另外設定字距時是 normal
   const letterSpacing = style.letterSpacing === 'normal' ? 'normal' : `${round(style.letterSpacing)}px`
-  if (kind === 'text') return { ...text, lineHeight: round(style.lineHeight), letterSpacing }
+  if (kind === 'text') return { ...text, lineHeight: round(style.lineHeight), letterSpacing, textShadow: style.textShadow.replace(colorPattern, toRgba) }
   if (kind === 'icon') return { width: round(width), height: round(height), color: toRgba(style.color) }
-  return kind === 'box' ? box : { ...box, ...text }
+  if (kind === 'box') return box
+  return { ...box, ...text, paddingLeft: round(style.paddingLeft), paddingRight: round(style.paddingRight) }
 }
 
 type Side = 'top' | 'bottom' | 'left' | 'right'
@@ -104,9 +132,17 @@ export async function recordToast(
   }
 }
 
-/** 底部視窗的內容：標題與最後一個按鈕到視窗邊緣的距離 */
-export async function recordSheetEdges({ gap }: Recorder, name: string, sheet: Locator, title: Locator, last: Locator) {
-  await gap(`${name}：上緣到標題`, [sheet, 'top'], [title, 'top'])
+/** 底部視窗的內容：標題與最後一個按鈕到視窗邊緣的距離；上緣從框線內側算起 */
+export async function recordSheetEdges(
+  { gap, measured }: Recorder,
+  name: string,
+  sheet: Locator,
+  title: Locator,
+  last: Locator,
+) {
+  const topGap = `${name}：上緣到標題`
+  await gap(topGap, [sheet, 'top'], [title, 'top'])
+  measured.gaps[topGap] = (measured.gaps[topGap] ?? 0) - (await sheet.evaluate((element) => element.clientTop))
   await gap(`${name}：左緣到標題`, [sheet, 'left'], [title, 'left'])
   await gap(`${name}：按鈕到下緣`, [last, 'bottom'], [sheet, 'bottom'])
 }

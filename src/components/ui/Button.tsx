@@ -70,7 +70,7 @@ export function TextButton({ className = '', type = 'button', ...rest }: ButtonH
   return (
     <button
       type={type}
-      className={`inline-flex min-h-11 min-w-11 items-center justify-center text-base text-accent disabled:opacity-70 ${className}`}
+      className={`inline-flex min-h-11 min-w-11 items-center justify-center px-1 text-base text-accent disabled:opacity-70 ${className}`}
       {...rest}
     />
   )

@@ -300,6 +300,19 @@ function ToastDemo() {
         >
           帶按鈕（紅）
         </Button>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            show({
+              kind: 'err',
+              title: '登入沒有完成',
+              description: '請確認網路後再試一次',
+              action: { label: '再試一次', onClick: () => show({ kind: 'info', title: '按了再試一次' }) },
+            })
+          }
+        >
+          帶按鈕＋說明（紅）
+        </Button>
       </div>
       <Link
         to="/dev/components/detail"
