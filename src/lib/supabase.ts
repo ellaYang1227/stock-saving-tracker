@@ -10,5 +10,7 @@ export const supabase =
     ? createClient<Database>(url, publishableKey, {
         // Passkey 是 Beta，綁定流程由 US-1.1、US-9.2 處理
         auth: { flowType: 'pkce', experimental: { passkey: true } },
+        // 讀取失敗只由 TanStack Query 自動重試；supabase-js 預設也會重試，兩層相乘要等一分多鐘才顯示「無法載入資料」
+        db: { retry: false },
       })
     : null
