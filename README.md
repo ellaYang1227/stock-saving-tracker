@@ -77,7 +77,7 @@ npm run dev
 |---|---|
 | `npm test` | **推送前必跑**：邏輯與元件測試（Vitest，跑一次） |
 | `npm run test:watch` | 改程式時讓 Vitest 持續重跑 |
-| `npm run test:e2e` | **推送前必跑**：畫面與操作測試（Playwright），先建置再用 `vite preview` 跑 390、360、1280 三種寬度，用到範例畫面的驗收測試另外連開發伺服器（port 4175）；`e2e/sheet-form-error.spec.ts`、`e2e/form-focus.spec.ts`、`e2e/design-match.spec.ts` 自己啟動開發伺服器（隨機 port，設 `E2E_SKIP_ACCEPTANCE=1` 時也會）。第一次要先 `npx playwright install chromium`；只跑共用的畫面測試、不跑驗收測試時加環境變數 `E2E_SKIP_ACCEPTANCE=1` |
+| `npm run test:e2e` | **推送前必跑**（設 `E2E_SKIP_ACCEPTANCE=1`，不跑驗收測試）：畫面與操作測試（Playwright），先建置再用 `vite preview` 跑 390、360、1280 三種寬度，用到範例畫面的驗收測試另外連開發伺服器（port 4175）；`e2e/sheet-form-error.spec.ts`、`e2e/form-focus.spec.ts`、`e2e/design-match.spec.ts` 自己啟動開發伺服器（隨機 port，設 `E2E_SKIP_ACCEPTANCE=1` 時也會）；需要登入、資料庫的測試要先啟動本機 Supabase（`npx supabase start`），沒啟動會失敗。第一次要先 `npx playwright install chromium`；只跑共用的畫面測試，不跑驗收測試與 `e2e/local-supabase.spec.ts`、不需要 Supabase 時，加環境變數 `E2E_SKIP_ACCEPTANCE=1` |
 | `node e2e/design/measure-prototype.ts <HTML 路徑> <原型版本>` | 原型改了、或新增要比對的共用元件時才跑：從另存的原型 HTML 重量比對基準 `e2e/design/prototype.json` |
 
 ### 本機 Supabase
@@ -164,7 +164,8 @@ npm run lint:css
 npm run lint:dup
 npm run build
 npm test
-npm run test:e2e
+E2E_SKIP_ACCEPTANCE=1 npm run test:e2e   # 用 Git Bash 執行
+npx playwright test e2e/acceptance/issue-<編號>.spec.ts   # 只跑已完成與正在做的卡；要登入的先 npx supabase start
 npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 ```
 
@@ -180,7 +181,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 | 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
 | 前端元件與邏輯 | ⚠️ Vitest＋Testing Library（jsdom），目前只有共用表單、提示卡；測試檔放在被測檔旁邊，命名 `*.test.ts(x)` |
 | 畫面與操作 | ⚠️ Playwright，390×844（基準）、360、1280 三種寬度；目前只有 App 外框與分頁列（跑在建置後的檔案）、底部視窗表單送出失敗時的焦點與紅框、欄位聚焦的外框、共用元件和原型的尺寸與顏色比對（用到範例畫面，跑在開發伺服器），放 `e2e/`。每張功能卡的驗收測試放 `e2e/acceptance/`，檔名帶 issue 編號 |
-| 需要登入、資料庫的畫面 | ❌ 還沒有：測試用的建置清空了 Supabase 設定，不會連到正式專案；之後改連本機 Supabase（`npx supabase start`） |
+| 需要登入、資料庫的畫面 | ⚠️ 用 `e2e/localSupabase.ts` 的 `test`：開發伺服器連本機 Supabase（要先 `npx supabase start`），每個測試建立一個已登入的測試使用者，結束後刪除；不是本機的網址會直接失敗，不會連到正式專案。目前只有它的自我檢查 `e2e/local-supabase.spec.ts` |
 | 已完成的功能卡（US-0.1～US-0.4）的驗收測試 | ❌ 沒有補，之後改到時再補 |
 | 排程程式（Edge Function） | ⚠️ 時段日期、備援延遲門檻、三處時段一致、每日檢查的通知內容有單元測試（`slots.test.ts`、`slots.consistency.test.ts`、`daily-check/report.test.ts`），CI 的「lint 與建置」會跑，連同 `index.ts` 的型別檢查。本機要跑時執行 `npx deno test --allow-read supabase/functions`；其他在本機用 `functions serve` 以 curl 實測 |
 
@@ -220,8 +221,8 @@ GitHub 的在 repo 的 Settings → Secrets and variables → Actions；Edge Fun
 
 | 工作流程 | 觸發 | 做什麼 | 失敗時 |
 |---|---|---|---|
-| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、重複程式碼（jscpd）、型別檢查與建置、Vitest、Playwright（不含 `e2e/acceptance/`；失敗時報告存成 Artifact `playwright-report`）；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
-| `ci.yml`「驗收測試」 | PR、推送到 `main` | 只跑已完成的卡的驗收測試：`e2e/acceptance/issue-<編號>.spec.ts` 對應的 issue 已關閉，或是這個 PR「Closes」的那張（讀 PR 現在的描述，補寫後重跑這個工作就會照新的挑）；還沒做的卡的驗收測試先合併進 `main` 也不會擋別的 PR（失敗時報告存成 Artifact `acceptance-report`） | 不能合併 |
+| `ci.yml`「lint 與建置」 | PR、推送到 `main` | ESLint、Stylelint、重複程式碼（jscpd）、型別檢查與建置、Vitest、Playwright（不含 `e2e/acceptance/`、`e2e/local-supabase.spec.ts`；失敗時報告存成 Artifact `playwright-report`）；排程程式（Edge Function）的單元測試與型別檢查（Deno） | 不能合併 |
+| `ci.yml`「驗收測試」 | PR、推送到 `main` | 只跑已完成的卡的驗收測試：`e2e/acceptance/issue-<編號>.spec.ts` 對應的 issue 已關閉，或是這個 PR「Closes」的那張（讀 PR 現在的描述，補寫後重跑這個工作就會照新的挑）；還沒做的卡的驗收測試先合併進 `main` 也不會擋別的 PR。挑出的測試用到 `e2e/localSupabase.ts` 時才啟動本機 Supabase，並一起跑 `e2e/local-supabase.spec.ts`（失敗時報告存成 Artifact `acceptance-report`） | 不能合併 |
 | `ci.yml`「資料庫權限測試」 | PR、推送到 `main` | 從空的資料庫套用 migration，跑權限測試 | 不能合併 |
 | Cloudflare Pages | PR、推送到 `main` | PR 產生預覽網址；`main` 部署正式站 | 不擋合併 |
 | `scheduler-backup.yml` | 每天各排程時段後約 37 分鐘（避開整點、半點）、手動 | 檢查排程有沒有成功，沒成功就補跑，仍失敗時通知 Discord；自動排程比時段晚超過 12 小時不補跑，直接通知（手動執行不受限制） | 不影響合併 |

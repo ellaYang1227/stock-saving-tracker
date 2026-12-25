@@ -84,6 +84,14 @@ jobs:
           done
           echo "要跑：${files:-（沒有）}"
           echo "files=$files" >> "$GITHUB_OUTPUT"
+      # 需要登入、資料庫的測試會引用 e2e/localSupabase.ts；沒有用到就不啟動 Supabase，省時間
+      - name: 看挑出的測試要不要本機 Supabase
+        id: supabase
+        if: steps.pick.outputs.files != ''
+        env:
+          FILES: ${{ steps.pick.outputs.files }}
+        run: |
+          if grep -qF localSupabase -- $FILES; then echo "self_check=e2e/local-supabase.spec.ts" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/setup-node@v4
         if: steps.pick.outputs.files != ''
         with:
@@ -93,10 +101,19 @@ jobs:
         run: npm ci
       - if: steps.pick.outputs.files != ''
         run: npx playwright install --with-deps chromium
+      - uses: supabase/setup-cli@v1
+        if: steps.supabase.outputs.self_check != ''
+        with:
+          version: 3.6.0
+      # 全新的資料庫，啟動時會套用全部 migration；測試用不到的服務不啟動
+      - if: steps.supabase.outputs.self_check != ''
+        run: supabase start -x studio,imgproxy,logflare,vector,edge-runtime,storage-api,realtime,mailpit,postgres-meta
+      # 有用到本機 Supabase 時，連 localSupabase.ts 的自我檢查一起跑
       - if: steps.pick.outputs.files != ''
         env:
           FILES: ${{ steps.pick.outputs.files }}
-        run: npx playwright test $FILES
+          SELF_CHECK: ${{ steps.supabase.outputs.self_check }}
+        run: npx playwright test $FILES $SELF_CHECK
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
