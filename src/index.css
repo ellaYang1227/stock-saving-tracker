@@ -48,11 +48,16 @@
   --line: rgb(47 107 255 / 12%);
   --accent: #285bd9;
 
-  /* 藍綠：提示卡、輸入框聚焦（不是藍色的 --accent） */
+  /* 藍綠：提示卡（不是藍色的 --accent） */
   --acc: #0b7fa3;
 
   /* 紅：錯誤、刪除、上漲 */
   --up: #c62828;
+
+  /* 聚焦與選取的漸層框、聚焦與錯誤的 3px 光暈 */
+  --sel-line: linear-gradient(90deg, #2f6bff, #39a7c1);
+  --focus-ring: rgb(47 107 255 / 22%);
+  --error-ring: rgb(198 40 40 / 22%);
 
   /* 卡片底、底部視窗底 */
   --surface-card: rgb(255 255 255 / 80%);
@@ -91,6 +96,9 @@
     --accent: #7dd3fc;
     --acc: #67e8f9;
     --up: #ff6b6b;
+    --sel-line: linear-gradient(90deg, #5b8cff, #22d3ee);
+    --focus-ring: rgb(91 140 255 / 22%);
+    --error-ring: rgb(255 107 107 / 22%);
     --surface-card: rgb(255 255 255 / 5%);
     --surface: #13161e;
     --surface-line: rgb(148 180 255 / 16%);
@@ -115,6 +123,23 @@ body {
 .text-trim {
   line-height: 1;
   text-box: trim-both cap alphabetic;
+}
+
+/* 欄位聚焦：外框由 1px 變 1.5px 漸層，左右內距各減 0.5px，文字才不跳動；有錯誤時外框與光暈是紅色 */
+.field-control:focus {
+  padding-inline: 11.5px;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--sel-line) border-box;
+  border: 1.5px solid transparent;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+select.field-control:focus {
+  padding-right: 39.5px;
+}
+
+.field-control[aria-invalid='true']:focus {
+  border-color: var(--up);
+  box-shadow: 0 0 0 3px var(--error-ring);
 }
 
 /* 停用的欄位不疊上瀏覽器預設的灰色與透明度，淡化統一由外層處理 */
