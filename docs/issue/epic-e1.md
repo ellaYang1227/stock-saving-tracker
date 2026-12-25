@@ -1,5 +1,5 @@
 # E1 帳號與引導
-> github-issue: 未發布
+> github-issue: https://github.com/ellaYang1227/stock-saving-tracker/issues/66
 
 ## 來源
 
