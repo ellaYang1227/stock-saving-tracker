@@ -72,7 +72,7 @@
   - 只有送出按鈕放在 fieldset 外，但仍在 `<form>` 裡（放到 form 外要加 `form` 屬性）；送出中用 `aria-disabled="true"`，不用 `disabled`（`disabled` 會讓瀏覽器把焦點移走）
   - 焦點：在 `<form onSubmit>` 裡、呼叫 `handleSubmit` 之前，先用 ref 把焦點移到送出按鈕，再讓欄位停用；不要寫在傳給 `handleSubmit` 的回呼裡（那時 `isSubmitting` 已經是 true、欄位已停用，焦點會掉到 body）。在欄位按 Enter 送出時焦點也會留在按鈕上。送出失敗時移到第一個出錯的欄位，沒有欄位出錯時留在送出按鈕（Ella，2026-12-18）
   - 重複送出：同樣在 `<form onSubmit>`、呼叫 `handleSubmit` 之前擋掉，用 ref 記錄送出中，不靠 render 當下拿到的 `isSubmitting`（兩次很快的送出可能都讀到 false）。`await handleSubmit(onValid)(event)` 用 try/finally 包起來，在 finally 清掉 ref，涵蓋驗證失敗、送出失敗與成功，否則前端驗證失敗後就再也送不出去。React Hook Form 的 `handleSubmit` 本身不防重複送出，`aria-disabled` 也擋不掉 Enter、Space 和點擊
-  - 淡化：fieldset 與送出按鈕（`aria-disabled:` 樣式）用同樣的透明度，不換成灰色；停用欄位不要再疊上瀏覽器預設的灰色或透明度（iOS Safari 的 `-webkit-text-fill-color`、`opacity`）
+  - 淡化：fieldset 濃度 70%、送出按鈕（`aria-disabled:` 樣式）75%（2026-12-25），不換成灰色；停用欄位不要再疊上瀏覽器預設的灰色或透明度（iOS Safari 的 `-webkit-text-fill-color`、`opacity`）
   - 實作時實測（390×844、360 寬與 iOS Safari）：在欄位按 Enter 送出後 `document.activeElement` 是送出按鈕；取消按鈕點不到；送出按鈕和欄位一起淡化、不變灰；`<fieldset>` 預設的 `min-inline-size: min-content` 不會在 360 寬撐出水平捲軸；送出失敗後 `document.activeElement` 是第一個出錯的欄位，沒有欄位出錯時是送出按鈕；連按兩次 Enter 只送出一次
   - 要有會寫入的資料表才驗得到的三項，等 US-1.4 用券商帳戶表實測：資料庫擋下的錯誤（`23514`、`23505`）顯示在對應欄位下方、編輯或刪除被 RLS 擋下回 0 筆時顯示送出失敗、連按兩次 Enter 只送出一次（寫入時只有一筆）。AC3 後半「後端驗證錯誤能對應欄位的也照此顯示」與 AC8 後半「後端再驗一次」等這三項通過才勾
 - Edge Function 目前以 `npm:zod@4` 載入（只鎖大版本，PR #24）；安裝前端的 Zod 時統一兩邊的版本，並決定共用 schema 放在哪裡（PR #24 審查追蹤事項，2026-12-17）

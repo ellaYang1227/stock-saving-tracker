@@ -219,13 +219,15 @@ function DataStateDemo() {
         }}
       >
         {(items) => (
-          <ul className="rounded-[20px] border border-line bg-surface-card px-4">
-            {items.map((item) => (
-              <li key={item} className="border-b border-line py-3 last:border-b-0">
-                {item}
-              </li>
-            ))}
-          </ul>
+          <Card className="px-4">
+            <ul>
+              {items.map((item) => (
+                <li key={item} className="border-b border-line py-3 last:border-b-0">
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </Card>
         )}
       </QueryState>
     </Section>
