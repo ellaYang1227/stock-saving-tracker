@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react'
 import type { FieldSize } from '@/components/form/fieldStyles'
-import { FieldErrorIcon } from '@/components/ui/Icons'
 
 type FieldShellProps = {
   label: string
@@ -28,8 +27,7 @@ export function FieldShell({ label, required, size, errorId, error, children }: 
         <span className={`relative block ${size === 'sm' ? 'py-1' : ''}`}>{children}</span>
       </label>
       {error && (
-        <p id={errorId} className="mt-1 flex items-start gap-1 text-xs leading-[1.4] text-up">
-          <FieldErrorIcon className="mt-px size-3.5 shrink-0" />
+        <p id={errorId} className="mt-1 text-xs leading-[1.4] text-up">
           {error}
         </p>
       )}
