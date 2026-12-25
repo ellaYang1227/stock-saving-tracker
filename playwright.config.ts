@@ -6,12 +6,13 @@ import { defineConfig, devices } from '@playwright/test'
 const PORT = 4174
 // 範例畫面（/dev/components）只在開發模式註冊、建置後的檔案沒有，用到它的驗收測試改連這個開發伺服器（test.use({ baseURL: DEV_URL })）
 export const DEV_URL = 'http://localhost:4175'
-// 只跑共用的畫面測試、不跑驗收測試：CI「lint 與建置」用（驗收測試由「驗收測試」工作只跑已完成的卡）
+// 只跑共用的畫面測試、不跑驗收測試與本機 Supabase 的自我檢查：CI「lint 與建置」用，那個工作沒有 Supabase
+// （驗收測試由「驗收測試」工作只跑已完成的卡，有用到本機 Supabase 時連自我檢查一起跑）
 const skipAcceptance = process.env.E2E_SKIP_ACCEPTANCE === '1'
 
 export default defineConfig({
   testDir: 'e2e',
-  testIgnore: skipAcceptance ? ['acceptance/**'] : [],
+  testIgnore: skipAcceptance ? ['acceptance/**', 'local-supabase.spec.ts'] : [],
   outputDir: 'test-results',
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
@@ -35,7 +36,7 @@ export default defineConfig({
       reuseExistingServer: false,
       timeout: 180_000,
       // 清空 Supabase 設定：.env.local 的正式專案不會被打包進測試用的建置
-      // 需要登入、資料庫的測試之後改連本機 Supabase（https://github.com/ellaYang1227/stock-saving-tracker/issues/53〈規則或規格〉）
+      // 需要登入、資料庫的測試用 e2e/localSupabase.ts 的 test，自己開連本機 Supabase 的開發伺服器
       env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' },
     },
     // 開發伺服器：給用到範例畫面的驗收測試；只跑共用畫面測試時不啟動

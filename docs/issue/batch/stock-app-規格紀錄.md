@@ -172,3 +172,6 @@
 - 第一次量完：頁面標題的行高與字距、純文字按鈕的左右內距（4px）和原型不同，已改成一致；其他量到的項目都符合。沒有自動比對的項目（圖示圖形、下拉選單箭頭、sm 欄位、骨架排列、送出中的按鈕、頁面標題的位置）列在 `e2e/design-match.spec.ts` 開頭，看並排圖。
 - 頁面標題的上下位置還和原型差約 4px，等 US-1.4 做標題列時一起對齊（Ella）。
 - 內文行高維持 1.5：原型的手機畫面是 1.55、設計規範頁是 1.5，App 照設計規範頁；動作選單的列高因此是 70.5px（原型 71.9px）（ui-rules.md〈字級〉，Ella）。
+- US-1.4 的驗收測試 T1～T42 與 15 個細節都照建議：第一個台股帳戶自動設為預設、沒有帳戶的市場不顯示標題、取消不詢問、台股費用只收整數、錯誤與提示文字等，內容見 https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q8～Q18（Ella）。
+- 手動做時，寫程式和測試也由不同的 agent 做；手動開 PR、貼審查結果、重新送審維持先給 Ella 看（CLAUDE.md〈流程〉；寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/43）（Ella）。
+- 每則審查留言都固定顯示「風險等級說明」，沒有內容的修正類型照舊不列（寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/44）（Ella）。

@@ -54,6 +54,7 @@
 - 會寫入正式 Supabase（`--remote`）、改 GitHub 設定、發 PR 留言等對外動作，先問 Ella。例外：github-issue-loop 照 `.claude/github-issue-loop.md` 自動發審查 comment、重新送審說明與 loop 的回報，不用先問
 - 流程 workflow（`required-checks`、`merge-gate`、`human-attention`、`discord-notify`、`board-sync`）引用公開 repo `ellaYang1227/github-workflows` 的 `v1`：這裡只改 `with:` 的設定、觸發時機與權限，內容要到那裡改，每次發版都先問 Ella
 - 修改規範、範本、標籤、看板或 workflow 時，要同步寫回 ellayang-claude-toolkit；還沒寫回的在那裡開 issue 追蹤（Ella，2026-12-24）
+- 手動做（沒有啟動 github-issue-loop）時，寫程式和測試也由不同的 agent 做：implementer 實作、另一個 tester 判斷、code-reviewer 審查；沒通過就各派新的 agent 再做一次，implementer 直接在目前的工作目錄改。只改文件或規格時不用分派。手動開 PR、貼審查結果、重新送審前都先給 Ella 看（Ella，2026-12-25）
 - 不在 commit、PR、留言加 AI 工具署名
 
 ## 自動開發
