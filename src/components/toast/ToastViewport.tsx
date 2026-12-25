@@ -48,7 +48,7 @@ function ToastCard({ toast }: { toast: Toast }) {
     return () => window.clearTimeout(timer)
   }, [id, sticky, dismiss, toast])
 
-  // 帶按鈕只有標題時上下 4px，其餘 12px；× 的負邊距等於上下內距，可點範圍 44px 不撐高卡片
+  // 帶按鈕只有標題時上下 4px，其餘 12px。帶按鈕時 × 的 44px 可點範圍會撐高卡片（54px、70px），沒有按鈕時用負邊距抵銷，不撐高
   const isCompact = action !== undefined && description === undefined
 
   return (
@@ -71,7 +71,7 @@ function ToastCard({ toast }: { toast: Toast }) {
         <button
           type="button"
           aria-label="關閉提示"
-          className={`relative z-0 -mr-[15px] flex size-11 shrink-0 items-center justify-center text-mute ${isCompact ? '-my-1' : '-my-3'} ${action ? '-ml-[11px]' : ''}`}
+          className={`relative z-0 -mr-[15px] flex size-11 shrink-0 items-center justify-center text-mute ${action ? '-ml-[11px]' : '-my-3'}`}
           onClick={() => {
             dismiss(id)
             onDismiss?.()
