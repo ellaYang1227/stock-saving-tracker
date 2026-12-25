@@ -1,7 +1,7 @@
-import { useId, type SelectHTMLAttributes } from 'react'
-import { useFieldError } from '@/components/form/fieldError'
+import type { SelectHTMLAttributes } from 'react'
 import { FieldShell } from '@/components/form/FieldShell'
 import { fieldControlClass, type FieldSize } from '@/components/form/fieldStyles'
+import { useField } from '@/components/form/useField'
 import { ChevronDownIcon } from '@/components/ui/Icons'
 
 type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'name' | 'size'> & {
@@ -14,16 +14,12 @@ type SelectFieldProps = Omit<SelectHTMLAttributes<HTMLSelectElement>, 'name' | '
 
 /** 下拉選單：右側箭頭到邊框 12px，和左內距相同 */
 export function SelectField({ name, label, options, required, size = 'md', ...rest }: SelectFieldProps) {
-  const errorId = useId()
-  const { register, message } = useFieldError(name)
+  const { shell, control } = useField(name, required)
   return (
-    <FieldShell label={label} required={required} size={size} errorId={errorId} error={message}>
+    <FieldShell label={label} size={size} {...shell}>
       <select
         {...rest}
-        {...register(name)}
-        aria-required={required || undefined}
-        aria-invalid={message ? true : undefined}
-        aria-describedby={message ? errorId : undefined}
+        {...control}
         className={`${fieldControlClass(size)} appearance-none pr-10`}
       >
         {options.map((option) => (

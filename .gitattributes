@@ -1,0 +1,2 @@
+# 換行統一用 LF：混用 CRLF 時，重複程式碼檢查在本機和 CI 的結果會不同
+* text=auto eol=lf

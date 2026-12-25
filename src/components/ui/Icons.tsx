@@ -42,16 +42,6 @@ export function InfoCircleIcon(props: IconProps) {
   )
 }
 
-/** 欄位錯誤：比提示卡的圓圈小一號 */
-export function FieldErrorIcon(props: IconProps) {
-  return (
-    <svg {...base} {...props}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 7.5v5.5M12 16.5v.01" />
-    </svg>
-  )
-}
-
 export function CloseIcon(props: IconProps) {
   return (
     <svg {...base} strokeWidth={2.4} {...props}>

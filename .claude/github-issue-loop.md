@@ -10,6 +10,7 @@
 - 測試指令：
   - npm run lint
   - npm run lint:css
+  - npm run lint:dup
   - npm run build
   - npm test
   - E2E_SKIP_ACCEPTANCE=1 npm run test:e2e

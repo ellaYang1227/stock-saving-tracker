@@ -48,6 +48,8 @@ describe('共用表單', () => {
     const field = screen.getByRole('textbox', { name: /名稱/ })
     expect(onSubmit).not.toHaveBeenCalled()
     expect(field).toHaveAccessibleDescription('請輸入名稱')
+    // 設計規範：欄位錯誤只有文字，不加圖示
+    expect(screen.getByText('請輸入名稱').querySelector('svg')).toBeNull()
     await vi.waitFor(() => expect(field).toHaveFocus())
   })
 

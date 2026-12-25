@@ -15,6 +15,9 @@
   --color-surface: var(--surface);
   --color-surface-card: var(--surface-card);
   --color-surface-line: var(--surface-line);
+  --color-surface-nav: var(--surface-nav);
+  --shadow-card: var(--card-shadow);
+  --text-shadow-tab: var(--tab-shadow);
   --color-acc-solid: var(--acc-solid);
   --color-danger-solid: var(--danger-solid);
   --color-primary-tint: var(--primary-tint);
@@ -48,16 +51,31 @@
   --line: rgb(47 107 255 / 12%);
   --accent: #285bd9;
 
-  /* 藍綠：提示卡、輸入框聚焦（不是藍色的 --accent） */
+  /* 藍綠：提示卡（不是藍色的 --accent） */
   --acc: #0b7fa3;
 
   /* 紅：錯誤、刪除、上漲 */
   --up: #c62828;
 
+  /* 聚焦與選取的漸層框、聚焦與錯誤的 3px 光暈 */
+  --sel-line: linear-gradient(90deg, #2f6bff, #39a7c1);
+  --focus-ring: rgb(47 107 255 / 22%);
+  --error-ring: rgb(198 40 40 / 22%);
+
   /* 卡片底、底部視窗底 */
   --surface-card: rgb(255 255 255 / 80%);
   --surface: #fff;
   --surface-line: transparent;
+  --card-shadow: 0 6px 18px rgb(47 107 255 / 6%);
+
+  /* 底部分頁列；深色選中的文字有淡光 */
+  --surface-nav: rgb(255 255 255 / 90%);
+  --tab-shadow: none;
+
+  /* 頁面背景：右上藍、左側藍綠的淡漸層 */
+  --page-glow:
+    radial-gradient(380px 300px at 85% -60px, rgb(47 107 255 / 12%), transparent 70%),
+    radial-gradient(300px 240px at 0% 45%, rgb(34 211 238 / 12%), transparent 70%);
 
   /* 次要按鈕（淡藍底加框）、狀態圖示底 */
   --primary-tint: rgb(47 107 255 / 12%);
@@ -91,9 +109,18 @@
     --accent: #7dd3fc;
     --acc: #67e8f9;
     --up: #ff6b6b;
+    --sel-line: linear-gradient(90deg, #5b8cff, #22d3ee);
+    --focus-ring: rgb(91 140 255 / 22%);
+    --error-ring: rgb(255 107 107 / 22%);
     --surface-card: rgb(255 255 255 / 5%);
     --surface: #13161e;
     --surface-line: rgb(148 180 255 / 16%);
+    --card-shadow: none;
+    --surface-nav: rgb(7 10 18 / 85%);
+    --tab-shadow: 0 0 10px rgb(125 211 252 / 35%);
+    --page-glow:
+      radial-gradient(420px 320px at 85% -60px, rgb(91 140 255 / 25%), transparent 70%),
+      radial-gradient(300px 260px at 0% 40%, rgb(34 211 238 / 16%), transparent 70%);
     --primary-tint: rgb(91 140 255 / 16%);
     --primary-line: rgb(125 211 252 / 35%);
     --up-tint: rgb(255 107 107 / 16%);
@@ -111,10 +138,43 @@ body {
   color: var(--ink);
 }
 
+/* 漸層固定在畫面上、不跟著捲動；iPhone 不支援 background-attachment: fixed，所以用一層固定的底 */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0;
+  background: var(--page-glow);
+  pointer-events: none;
+}
+
 /* 按鈕文字以字本身的高度置中，不受字型上下留白影響；不支援的瀏覽器退回一般置中 */
 .text-trim {
   line-height: 1;
   text-box: trim-both cap alphabetic;
+}
+
+/* 欄位聚焦：外框由 1px 變 1.5px 漸層，左右內距各減 0.5px，文字才不跳動；有錯誤時外框與光暈是紅色 */
+.field-control:focus {
+  padding-inline: 11.5px;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--sel-line) border-box var(--surface);
+  border: 1.5px solid transparent;
+  box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* 選項明寫底色與字色（上面聚焦的 background 也帶底色）：Windows 的 Chrome 深色模式才不會變成白底淺字 */
+select.field-control option {
+  background-color: var(--surface);
+  color: var(--ink);
+}
+
+select.field-control:focus {
+  padding-right: 39.5px;
+}
+
+.field-control[aria-invalid='true']:focus {
+  border-color: var(--up);
+  box-shadow: 0 0 0 3px var(--error-ring);
 }
 
 /* 停用的欄位不疊上瀏覽器預設的灰色與透明度，淡化統一由外層處理 */

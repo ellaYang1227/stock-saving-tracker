@@ -1,0 +1,11 @@
+{
+  "path": ["src"],
+  "format": ["typescript", "tsx", "css"],
+  "ignore": ["**/*.test.*", "**/database.types.ts", "**/components/ui/Icons.tsx"],
+  "minLines": 5,
+  "minTokens": 50,
+  "similarity": 0.9,
+  "reporters": ["console-full"],
+  "exitCode": 1,
+  "noTips": true
+}

@@ -35,6 +35,7 @@ export function AccountSection() {
       <>
         <p className="mt-2 text-mute">登入後，資料會存到你的帳號。</p>
         {/* Google 品牌按鈕：顏色與 14px 字級照 Google 規範，高度與內距照一般按鈕 */}
+        {/* eslint-disable-next-line no-restricted-syntax -- 品牌按鈕的底色、框線、字色不能改成共用按鈕的樣式 */}
         <button
           type="button"
           className="mt-3 flex h-[46px] items-center gap-3 rounded-xl border border-[#747775] bg-white px-3 text-sm font-medium text-[#1f1f1f] disabled:opacity-70"

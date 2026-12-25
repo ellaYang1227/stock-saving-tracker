@@ -24,6 +24,41 @@ test.describe('App 外框與分頁列', () => {
     }
   })
 
+  // 原型下方的 16px 就是手勢列的位置，不能再加一次安全區高度
+  for (const { inset, height, name } of [
+    { inset: 34, height: 78, name: '有手勢列（直向）' },
+    { inset: 21, height: 78, name: '有手勢列（橫向）' },
+    { inset: 0, height: 62, name: '沒有手勢列' },
+  ]) {
+    test(`${name}時分頁列高 ${height}px，下方沒有多餘留白`, async ({ page }) => {
+      const client = await page.context().newCDPSession(page)
+      await client.send('Emulation.setSafeAreaInsetsOverride', { insets: { bottom: inset } })
+      await page.goto('/')
+      const box = await page.getByRole('navigation', { name: '主選單' }).boundingBox()
+      expect(box?.height).toBeCloseTo(height, 0)
+    })
+  }
+
+  // 規則見 docs/design/ui-rules.md〈頁面與卡片〉
+  for (const { name, width, height, column } of [
+    { name: '手機直向', width: 390, height: 844, column: 390 },
+    { name: '手機橫向', width: 844, height: 390, column: 576 },
+    { name: '平板直向', width: 820, height: 1180, column: 576 },
+    { name: '桌機', width: 1280, height: 800, column: 576 },
+  ]) {
+    test(`${name}：分頁列底色滿版，內容寬 ${column}px 置中`, async ({ page }) => {
+      await page.setViewportSize({ width, height })
+      await page.goto('/')
+      const nav = page.getByRole('navigation', { name: '主選單' })
+      expect((await nav.boundingBox())?.width, '分頁列底色').toBeCloseTo(width, 0)
+      for (const target of [nav.getByRole('list'), page.getByRole('main')]) {
+        const box = await target.boundingBox()
+        expect(box?.width).toBeCloseTo(column, 0)
+        expect(box?.x).toBeCloseTo((width - column) / 2, 0)
+      }
+    })
+  }
+
   test('每個分頁都沒有整頁水平捲軸', async ({ page }) => {
     for (const path of ['/', '/dividends', '/research', '/calculator', '/settings']) {
       await page.goto(path)

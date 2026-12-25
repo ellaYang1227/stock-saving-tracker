@@ -1,7 +1,7 @@
-import { useId, type InputHTMLAttributes } from 'react'
-import { useFieldError } from '@/components/form/fieldError'
+import type { InputHTMLAttributes } from 'react'
 import { FieldShell } from '@/components/form/FieldShell'
 import { fieldControlClass, type FieldSize } from '@/components/form/fieldStyles'
+import { useField } from '@/components/form/useField'
 
 type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'name' | 'size'> & {
   name: string
@@ -12,16 +12,12 @@ type TextFieldProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'name' | 'size
 
 /** 文字、數字、日期欄位 */
 export function TextField({ name, label, required, size = 'md', className = '', ...rest }: TextFieldProps) {
-  const errorId = useId()
-  const { register, message } = useFieldError(name)
+  const { shell, control } = useField(name, required)
   return (
-    <FieldShell label={label} required={required} size={size} errorId={errorId} error={message}>
+    <FieldShell label={label} size={size} {...shell}>
       <input
         {...rest}
-        {...register(name)}
-        aria-required={required || undefined}
-        aria-invalid={message ? true : undefined}
-        aria-describedby={message ? errorId : undefined}
+        {...control}
         className={`${fieldControlClass(size)} ${className}`}
       />
     </FieldShell>
