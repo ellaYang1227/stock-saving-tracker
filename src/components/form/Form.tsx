@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import { FormProvider, type FieldValues, type UseFormReturn } from 'react-hook-form'
 import { useFormSubmit, type SubmitError } from '@/components/form/useFormSubmit'
 import { NoticeCard } from '@/components/toast/NoticeCard'
@@ -54,44 +54,76 @@ export function Form<TInput extends FieldValues, TOutput extends FieldValues>({
   const { isSubmitting, isDirty } = form.formState
   useUnsavedChanges(isDirty)
   const isSubmitInHeader = submitPlacement === 'header'
+  const buttons = { submitRef, submitLabel, isSubmitting, onCancel }
 
   return (
     <FormProvider {...form}>
       <form ref={formRef} noValidate className={className} onSubmit={(event) => void handleSubmit(event)}>
-        {title && (
-          <SubpageHeader title={title}>
-            {isSubmitInHeader ? (
-              <TextButton ref={submitRef} type="submit" busy={isSubmitting}>
-                <ChevronLeftIcon className="size-[18px]" />
-                {submitLabel}
-              </TextButton>
-            ) : (
-              onCancel && (
-                <TextButton disabled={isSubmitting} onClick={onCancel}>
-                  取消
-                </TextButton>
-              )
-            )}
-          </SubpageHeader>
-        )}
+        {title && <FormHeader title={title} isSubmitInHeader={isSubmitInHeader} {...buttons} />}
         <fieldset disabled={isSubmitting} className="m-0 min-w-0 border-0 p-0 disabled:opacity-70">
           {children}
         </fieldset>
         {submitError && <SubmitErrorCard error={submitError} />}
-        {!isSubmitInHeader && (
-          <div className={`grid gap-2 ${title ? 'mt-2' : 'mt-3'} ${onCancel && !title ? 'grid-cols-2' : ''}`}>
-            {onCancel && !title && (
-              <Button variant="secondary" disabled={isSubmitting} onClick={onCancel}>
-                取消
-              </Button>
-            )}
-            <Button ref={submitRef} type="submit" busy={isSubmitting}>
-              {submitLabel}
-            </Button>
-          </div>
-        )}
+        {!isSubmitInHeader && <FormActions hasHeader={Boolean(title)} {...buttons} />}
       </form>
     </FormProvider>
+  )
+}
+
+type FormButtonsProps = {
+  submitRef: RefObject<HTMLButtonElement | null>
+  submitLabel: string
+  isSubmitting: boolean
+  onCancel?: () => void
+}
+
+/** 獨立一頁的標題列：左邊放送出，或「取消」 */
+function FormHeader({
+  title,
+  isSubmitInHeader,
+  submitRef,
+  submitLabel,
+  isSubmitting,
+  onCancel,
+}: FormButtonsProps & { title: string; isSubmitInHeader: boolean }) {
+  return (
+    <SubpageHeader title={title}>
+      {isSubmitInHeader ? (
+        <TextButton ref={submitRef} type="submit" busy={isSubmitting}>
+          <ChevronLeftIcon className="size-[18px]" />
+          {submitLabel}
+        </TextButton>
+      ) : (
+        onCancel && (
+          <TextButton disabled={isSubmitting} onClick={onCancel}>
+            取消
+          </TextButton>
+        )
+      )}
+    </SubpageHeader>
+  )
+}
+
+/** 最下面的按鈕：有標題列時「取消」在標題列，這裡只有送出 */
+function FormActions({
+  hasHeader,
+  submitRef,
+  submitLabel,
+  isSubmitting,
+  onCancel,
+}: FormButtonsProps & { hasHeader: boolean }) {
+  const showsCancel = onCancel !== undefined && !hasHeader
+  return (
+    <div className={`grid gap-2 ${hasHeader ? 'mt-2' : 'mt-3'} ${showsCancel ? 'grid-cols-2' : ''}`}>
+      {showsCancel && (
+        <Button variant="secondary" disabled={isSubmitting} onClick={onCancel}>
+          取消
+        </Button>
+      )}
+      <Button ref={submitRef} type="submit" busy={isSubmitting}>
+        {submitLabel}
+      </Button>
+    </div>
   )
 }
 
