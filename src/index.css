@@ -128,9 +128,15 @@ body {
 /* 欄位聚焦：外框由 1px 變 1.5px 漸層，左右內距各減 0.5px，文字才不跳動；有錯誤時外框與光暈是紅色 */
 .field-control:focus {
   padding-inline: 11.5px;
-  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--sel-line) border-box;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--sel-line) border-box var(--surface);
   border: 1.5px solid transparent;
   box-shadow: 0 0 0 3px var(--focus-ring);
+}
+
+/* 選項明寫底色與字色（上面聚焦的 background 也帶底色）：Windows 的 Chrome 深色模式才不會變成白底淺字 */
+select.field-control option {
+  background-color: var(--surface);
+  color: var(--ink);
 }
 
 select.field-control:focus {
