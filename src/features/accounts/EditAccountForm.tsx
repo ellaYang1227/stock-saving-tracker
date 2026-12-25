@@ -15,6 +15,7 @@ import {
   type TwAccountInput,
   type UsAccountInput,
 } from '@/features/accounts/schema'
+import { useAccountEdit } from '@/features/accounts/useAccountEdit'
 
 const toTwInput = (account: TwAccount): TwAccountInput => ({
   name: account.name,
@@ -39,28 +40,29 @@ const toUsInput = (account: UsAccount): UsAccountInput => ({
 })
 
 type EditProps<T extends BrokerAccount> = {
-  /** 打開編輯頁時的內容，用來判斷改過哪些欄位 */
-  opened: T
+  account: T
   isDefaultLocked: boolean
   onSave: (changes: AccountChanges) => Promise<void>
   /** 刪除按鈕或不能刪除的說明 */
   children: ReactNode
 }
 
-function EditTwAccount({ opened, isDefaultLocked, onSave, children }: EditProps<TwAccount>) {
-  const form = useZodForm(twAccountSchema, toTwInput(opened))
+function EditTwAccount({ account, isDefaultLocked, onSave, children }: EditProps<TwAccount>) {
+  const form = useZodForm(twAccountSchema, toTwInput(account))
+  const handleSubmit = useAccountEdit({ form, account, toInput: toTwInput, getChanges: getTwChanges, onSave })
   return (
-    <EditForm form={form} onSubmit={(values) => onSave(getTwChanges(opened, values))}>
+    <EditForm form={form} onSubmit={handleSubmit}>
       <TwAccountFields isDefaultLocked={isDefaultLocked} />
       {children}
     </EditForm>
   )
 }
 
-function EditUsAccount({ opened, isDefaultLocked, onSave, children }: EditProps<UsAccount>) {
-  const form = useZodForm(usAccountSchema, toUsInput(opened))
+function EditUsAccount({ account, isDefaultLocked, onSave, children }: EditProps<UsAccount>) {
+  const form = useZodForm(usAccountSchema, toUsInput(account))
+  const handleSubmit = useAccountEdit({ form, account, toInput: toUsInput, getChanges: getUsChanges, onSave })
   return (
-    <EditForm form={form} onSubmit={(values) => onSave(getUsChanges(opened, values))}>
+    <EditForm form={form} onSubmit={handleSubmit}>
       <UsAccountFields isDefaultLocked={isDefaultLocked} />
       {children}
     </EditForm>
@@ -91,8 +93,6 @@ type EditAccountFormProps = {
  * （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q3、Q21、Q22）
  */
 export function EditAccountForm({ account, canDelete, onSave, onDelete }: EditAccountFormProps) {
-  // 編輯途中 account 會隨背景重新讀取更新，改過哪些欄位要和剛打開時比
-  const [opened] = useState(account)
   const [isConfirming, setIsConfirming] = useState(false)
   const { show } = useToast()
 
@@ -115,12 +115,12 @@ export function EditAccountForm({ account, canDelete, onSave, onDelete }: EditAc
 
   return (
     <>
-      {opened.market === 'TW' ? (
-        <EditTwAccount opened={opened} {...editProps}>
+      {account.market === 'TW' ? (
+        <EditTwAccount account={account} {...editProps}>
           {renderDelete()}
         </EditTwAccount>
       ) : (
-        <EditUsAccount opened={opened} {...editProps}>
+        <EditUsAccount account={account} {...editProps}>
           {renderDelete()}
         </EditUsAccount>
       )}

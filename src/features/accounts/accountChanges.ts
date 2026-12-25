@@ -1,30 +1,58 @@
 import type { TwAccountValues, UsAccountValues } from '@/features/accounts/schema'
 
-// 編輯時只儲存改過的欄位，不蓋掉別的裝置剛存的內容
-// （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q23）
+// 編輯時只儲存改過的欄位，不蓋掉別的裝置剛存的內容；重新讀取後，沒動過的欄位跟著更新
+// （https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q23～Q25）
 
 /** 要儲存的欄位：市場加上那個市場改過的欄位 */
 export type AccountChanges =
   | ({ market: 'TW' } & Partial<TwAccountValues>)
   | ({ market: 'US' } & Partial<UsAccountValues>)
 
-function pickChanged<T extends object>(opened: T, values: T): Partial<T> {
-  const changed: Partial<T> = {}
+/** 送出後沒收到結果的欄位：資料庫可能已經存了，改回原值也算改過 */
+export type UnconfirmedKeys = ReadonlySet<string>
+
+const NONE: UnconfirmedKeys = new Set()
+
+/** 外幣交割的點差一定是 0，所以交割幣別和換匯點差當成一組，改了其中一個就兩個都算（Q24） */
+const SETTLEMENT_KEYS = ['settlement_currency', 'fx_spread']
+
+/** 和 base 不同的欄位；values 可以是輸入框的文字，也可以是驗證後的值 */
+function getChangedKeys<T extends object>(base: T, values: T, unconfirmed: UnconfirmedKeys): Set<keyof T> {
+  // 外幣交割時點差藏起來、不會用到，留著之前填的數字不算改過
+  const isSpreadHidden = 'settlement_currency' in values && values.settlement_currency === 'USD'
+  const isChanged = (key: keyof T) =>
+    unconfirmed.has(String(key)) || (values[key] !== base[key] && !(isSpreadHidden && key === 'fx_spread'))
+  const keys = Object.keys(values) as (keyof T)[]
+  const isSettlementChanged = keys.some((key) => SETTLEMENT_KEYS.includes(String(key)) && isChanged(key))
+  return new Set(
+    keys.filter((key) => isChanged(key) || (isSettlementChanged && SETTLEMENT_KEYS.includes(String(key)))),
+  )
+}
+
+function pick<T extends object>(values: T, isPicked: (key: keyof T) => boolean): Partial<T> {
+  const picked: Partial<T> = {}
   for (const key of Object.keys(values) as (keyof T)[]) {
-    if (values[key] !== opened[key]) changed[key] = values[key]
+    if (isPicked(key)) picked[key] = values[key]
   }
-  return changed
+  return picked
 }
 
-/** opened 是打開編輯頁時的內容，不是最新的：別的裝置改過的欄位才不會被當成這裡改的 */
-export function getTwChanges(opened: TwAccountValues, values: TwAccountValues): AccountChanges {
-  return { market: 'TW', ...pickChanged(opened, values) }
+function pickChanged<T extends object>(base: T, values: T, unconfirmed: UnconfirmedKeys): Partial<T> {
+  const changedKeys = getChangedKeys(base, values, unconfirmed)
+  return pick(values, (key) => changedKeys.has(key))
 }
 
-/** 外幣交割的點差一定是 0，所以交割幣別和換匯點差當成一組，改了其中一個就兩個一起存 */
-export function getUsChanges(opened: UsAccountValues, values: UsAccountValues): AccountChanges {
-  const changed = pickChanged(opened, values)
-  const { settlement_currency, fx_spread } = values
-  const isSettlementChanged = 'settlement_currency' in changed || 'fx_spread' in changed
-  return { market: 'US', ...changed, ...(isSettlementChanged && { settlement_currency, fx_spread }) }
+/** base 是畫面上次同步的內容（剛打開或重新讀取時），不是送出當下資料庫的內容 */
+export function getTwChanges(base: TwAccountValues, values: TwAccountValues, unconfirmed = NONE): AccountChanges {
+  return { market: 'TW', ...pickChanged(base, values, unconfirmed) }
+}
+
+export function getUsChanges(base: UsAccountValues, values: UsAccountValues, unconfirmed = NONE): AccountChanges {
+  return { market: 'US', ...pickChanged(base, values, unconfirmed) }
+}
+
+/** 重新讀取後要換掉的欄位：沒動過、而且最新內容和畫面不同的；current 是畫面上的內容 */
+export function getFieldUpdates<T extends object>(base: T, current: T, latest: T, unconfirmed = NONE): Partial<T> {
+  const changedKeys = getChangedKeys(base, current, unconfirmed)
+  return pick(latest, (key) => !changedKeys.has(key) && latest[key] !== current[key])
 }

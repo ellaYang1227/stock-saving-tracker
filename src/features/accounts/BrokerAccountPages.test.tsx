@@ -359,3 +359,170 @@ describe('編輯券商帳戶', () => {
     expect(await nameField()).toHaveValue('元大證券二')
   })
 })
+
+describe('編輯途中重新讀取與儲存結果不確定', () => {
+  const EDIT_PATH = `/settings/accounts/${ACCOUNT.id}`
+  const DISCOUNT = '整股折扣（折）'
+  const MIN_FEE = '整股最低手續費（元）'
+  const textbox = (name: string) => screen.getByRole('textbox', { name })
+  const done = () => screen.getByRole('button', { name: '完成' })
+  const patches = () => writes().map(([, body]) => JSON.parse(String(body)) as unknown)
+
+  /** 資料庫的內容（可以途中更換）；寫入照 write 回應 */
+  function fakeDatabase(write: () => Promise<{ status: number; json: unknown }>) {
+    const database = { accounts: [ACCOUNT, SECOND_ACCOUNT] as unknown[], write }
+    request.mockImplementation((method) =>
+      method === 'GET' ? Promise.resolve({ status: 200, json: database.accounts }) : database.write(),
+    )
+    return database
+  }
+  const disconnected = () => Promise.reject(new TypeError('Failed to fetch'))
+  const saved = () => Promise.resolve({ status: 200, json: [ACCOUNT] })
+  const refetch = () => window.dispatchEvent(new Event('visibilitychange'))
+
+  async function open(path = EDIT_PATH) {
+    renderAt('/settings', path)
+    await nameField()
+    return userEvent.setup()
+  }
+  async function retype(user: ReturnType<typeof userEvent.setup>, name: string, value: string) {
+    await user.clear(textbox(name))
+    await user.type(textbox(name), value)
+  }
+
+  it('儲存時斷線，改回原值再送，仍會送出那個欄位', async () => {
+    const database = fakeDatabase(disconnected)
+    const user = await open()
+    await retype(user, DISCOUNT, '3')
+    await user.click(done())
+    expect(await screen.findByText('無法儲存')).toBeInTheDocument()
+
+    database.write = saved
+    await retype(user, DISCOUNT, '6')
+    await user.click(done())
+    expect(await screen.findByText('設定頁')).toBeInTheDocument()
+    expect(patches()).toEqual([{ lot_discount: 3 }, { lot_discount: 6 }])
+  })
+
+  it('儲存時斷線、改回原值後重新讀取，保留畫面上的值並照樣送出', async () => {
+    const database = fakeDatabase(disconnected)
+    const user = await open()
+    await retype(user, DISCOUNT, '3')
+    await user.click(done())
+    await screen.findByText('無法儲存')
+    await retype(user, DISCOUNT, '6')
+
+    database.accounts = [{ ...ACCOUNT, lot_discount: 3, lot_min_fee: 28 }, SECOND_ACCOUNT]
+    refetch()
+    await vi.waitFor(() => expect(textbox(MIN_FEE)).toHaveValue('28'))
+    expect(textbox(DISCOUNT)).toHaveValue('6')
+
+    database.write = saved
+    await user.click(done())
+    await screen.findByText('設定頁')
+    expect(patches().at(-1)).toEqual({ lot_discount: 6 })
+  })
+
+  it('資料庫擋下的欄位錯誤，改回原值後不送出', async () => {
+    fakeDatabase(() =>
+      Promise.resolve({
+        status: 409,
+        json: { code: '23505', message: 'violates unique constraint "broker_accounts_user_id_name_key"' },
+      }),
+    )
+    const user = await open()
+    await user.type(await nameField(), '二')
+    await user.click(done())
+    await vi.waitFor(async () => expect(await nameField()).toHaveAccessibleDescription('已經有同名的帳戶'))
+    await user.type(await nameField(), '{Backspace}')
+    await user.click(done())
+
+    expect(await screen.findByText('設定頁')).toBeInTheDocument()
+    expect(patches()).toHaveLength(1)
+  })
+
+  it('重新讀取後，沒動過和改回原值的欄位跟著更新；輸入到一半的文字、焦點、錯誤訊息都保留', async () => {
+    const database = fakeDatabase(saved)
+    const user = await open()
+    await retype(user, MIN_FEE, '25')
+    await retype(user, MIN_FEE, '20')
+    await user.clear(await nameField())
+    await retype(user, DISCOUNT, '6.')
+    await vi.waitFor(async () => expect(await nameField()).toHaveAccessibleDescription('請輸入帳戶名稱'))
+
+    database.accounts = [
+      { ...ACCOUNT, name: '富邦證券', lot_discount: 3, lot_min_fee: 28, rebate_method: 'monthly' },
+      SECOND_ACCOUNT,
+    ]
+    refetch()
+    await vi.waitFor(() => expect(textbox(MIN_FEE)).toHaveValue('28'))
+    expect(screen.getByRole('button', { name: '月底退' })).toHaveAttribute('aria-pressed', 'true')
+    expect(textbox(DISCOUNT)).toHaveValue('6.')
+    expect(textbox(DISCOUNT)).toHaveFocus()
+    expect(await nameField()).toHaveValue('')
+    expect(await nameField()).toHaveAccessibleDescription('請輸入帳戶名稱')
+
+    // 折扣和剛打開時相同，但和最新的 3 不同，要送出
+    await user.type(await nameField(), '國泰')
+    await user.click(done())
+    await screen.findByText('設定頁')
+    expect(patches()).toEqual([{ name: '國泰', lot_discount: 6 }])
+  })
+
+  it('別的裝置換了預設後，開關變成關，再打開會送出', async () => {
+    const database = fakeDatabase(saved)
+    const user = await open()
+    expect(await defaultSwitch()).toBeChecked()
+    database.accounts = [{ ...ACCOUNT, is_default: false }, { ...SECOND_ACCOUNT, is_default: true }]
+    refetch()
+    await vi.waitFor(async () => expect(await defaultSwitch()).not.toBeChecked())
+    expect(hasUnsavedChanges()).toBe(false)
+
+    await user.click(await defaultSwitch())
+    await user.click(done())
+    await screen.findByText('設定頁')
+    expect(patches()).toEqual([{ is_default: true }])
+  })
+
+  it('送出中重新讀取不改動畫面，失敗後才更新沒動過的欄位', async () => {
+    let disconnect = () => {}
+    const database = fakeDatabase(
+      () =>
+        new Promise((_resolve, reject) => {
+          disconnect = () => reject(new TypeError('Failed to fetch'))
+        }),
+    )
+    const user = await open()
+    await retype(user, DISCOUNT, '5')
+    await user.click(done())
+    await vi.waitFor(() => expect(patches()).toHaveLength(1))
+
+    // 換掉預設時更換說明會消失，用來確認已經讀到最新內容
+    database.accounts = [{ ...ACCOUNT, lot_min_fee: 28, is_default: false }, { ...SECOND_ACCOUNT, is_default: true }]
+    refetch()
+    await vi.waitFor(() => expect(screen.queryByText(DEFAULT_HINT)).not.toBeInTheDocument())
+    expect(textbox(MIN_FEE)).toHaveValue('20')
+    expect(await defaultSwitch()).toBeChecked()
+
+    disconnect()
+    expect(await screen.findByText('無法儲存')).toBeInTheDocument()
+    await vi.waitFor(() => expect(textbox(MIN_FEE)).toHaveValue('28'))
+    expect(await defaultSwitch()).not.toBeChecked()
+    expect(textbox(DISCOUNT)).toHaveValue('5')
+  })
+
+  it('美股動過換匯點差後，交割幣別和點差都保留，一起送出', async () => {
+    const database = fakeDatabase(() => Promise.resolve({ status: 200, json: [US_ACCOUNT] }))
+    database.accounts = [US_ACCOUNT]
+    const user = await open(`/settings/accounts/${US_ACCOUNT.id}`)
+    await retype(user, '換匯點差（元）', '0.08')
+    database.accounts = [{ ...US_ACCOUNT, us_fee_rate: 0.3, settlement_currency: 'USD', fx_spread: 0 }]
+    refetch()
+    await vi.waitFor(() => expect(textbox('手續費率（%）')).toHaveValue('0.3'))
+    expect(textbox('換匯點差（元）')).toHaveValue('0.08')
+
+    await user.click(done())
+    await screen.findByText('設定頁')
+    expect(patches()).toEqual([{ settlement_currency: 'TWD', fx_spread: 0.08 }])
+  })
+})
