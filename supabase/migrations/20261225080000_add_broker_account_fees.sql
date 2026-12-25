@@ -114,8 +114,25 @@ create unique index broker_accounts_one_default_idx on public.broker_accounts (u
 
 -- 預設帳戶的規則放在 trigger，和新增、編輯、刪除在同一次操作完成，不會停在「沒有預設」或「兩個預設」。
 
+-- 同一個人同時從兩個裝置儲存或刪除時排隊，後到的才看得到前一個的結果。
+-- 要在 statement 層級、鎖住任何一列之前就排隊：row 層級的 trigger 執行時那一列已經鎖住，再排隊會和前一個互等（40P01）。
+-- 登入者受 RLS 限制只改得到自己的帳戶，用 auth.uid() 就夠；沒有登入者的寫入（service_role、刪除使用者）不排隊，
+-- 由上面的 unique index 保證最多一個預設
+create function private.queue_broker_account_writes()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if auth.uid() is not null then
+    perform pg_advisory_xact_lock(hashtextextended('broker_accounts:' || auth.uid(), 0));
+  end if;
+  return null;
+end
+$$;
+
 -- 用呼叫者的權限執行，一樣受 RLS 限制，只改得到自己的帳戶；
--- pg_trigger_depth() > 1 代表是這兩個函式自己改的，不再處理
+-- pg_trigger_depth() > 1 代表是下面這兩個函式自己改的，不再處理
 create function private.sync_default_broker_account()
 returns trigger
 language plpgsql
@@ -128,8 +145,6 @@ begin
   if new.market <> 'TW' or pg_trigger_depth() > 1 then
     return new;
   end if;
-  -- 同一個人同時從兩個裝置儲存時排隊，後到的才看得到前一個的結果
-  perform pg_advisory_xact_lock(hashtextextended('broker_accounts:' || new.user_id, 0));
   if new.is_default then
     update public.broker_accounts set is_default = false
     where user_id = new.user_id and id <> new.id and is_default;
@@ -156,7 +171,6 @@ begin
   if not old.is_default then
     return null;
   end if;
-  perform pg_advisory_xact_lock(hashtextextended('broker_accounts:' || old.user_id, 0));
   -- 由台股清單最前面（最早新增）的接手
   update public.broker_accounts set is_default = true
   where id = (
@@ -170,8 +184,15 @@ begin
 end
 $$;
 
-revoke all on function private.sync_default_broker_account(), private.replace_deleted_default_broker_account()
+revoke all on function
+  private.queue_broker_account_writes(),
+  private.sync_default_broker_account(),
+  private.replace_deleted_default_broker_account()
 from public, anon, authenticated;
+
+create trigger queue_broker_account_writes
+  before insert or update or delete on public.broker_accounts
+  for each statement execute function private.queue_broker_account_writes();
 
 create trigger sync_default_broker_account
   before insert or update on public.broker_accounts

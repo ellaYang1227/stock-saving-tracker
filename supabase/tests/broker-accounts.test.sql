@@ -1,7 +1,7 @@
 -- 券商帳戶：欄位限制、名稱不重複、台股預設帳戶的規則
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(65);
+select plan(69);
 
 insert into auth.users (id, email) values
   ('00000000-0000-0000-0000-00000000000a', 'a@example.com'),
@@ -21,6 +21,19 @@ $$;
 -- 目前登入者的預設帳戶；清單依新增順序，同一個 transaction 的 now() 相同，所以測試自己給 created_at
 create function pg_temp.default_names() returns text language sql as $$
   select coalesce(string_agg(name, ',' order by created_at), '') from public.broker_accounts where is_default
+$$;
+
+-- 執行一句沒有改到任何一列的寫入，回傳多拿了幾個排隊鎖；有拿到代表排隊在鎖住任何一列之前。
+-- 鎖到 transaction 結束才放開，所以每次換一個使用者
+create function pg_temp.queue_locks_taken(user_id text, statement text) returns bigint language plpgsql as $$
+declare
+  locks_before bigint;
+begin
+  perform set_config('request.jwt.claims', case when user_id is null then '' else json_build_object('sub', user_id)::text end, true);
+  select count(*) into locks_before from pg_locks where locktype = 'advisory' and pid = pg_backend_pid();
+  execute statement;
+  return (select count(*) from pg_locks where locktype = 'advisory' and pid = pg_backend_pid()) - locks_before;
+end
 $$;
 grant execute on all functions in schema pg_temp to authenticated;
 
@@ -115,6 +128,16 @@ select throws_ok(
   $$alter table public.broker_accounts disable trigger user;
     update public.broker_accounts set is_default = true where user_id = '00000000-0000-0000-0000-00000000000a' and market = 'TW'$$,
   '23505', null, '就算沒有 trigger，資料庫也擋下第二個預設');
+
+-- 兩個裝置同時儲存：先排隊、再鎖列，才不會互相鎖住
+select is(pg_temp.queue_locks_taken('00000000-0000-0000-0000-0000000000c1', 'insert into public.broker_accounts (name) select name from public.broker_accounts where false'),
+  1::bigint, '新增前先排隊');
+select is(pg_temp.queue_locks_taken('00000000-0000-0000-0000-0000000000c2', 'update public.broker_accounts set name = name where false'),
+  1::bigint, '編輯前先排隊，還沒鎖住要改的帳戶');
+select is(pg_temp.queue_locks_taken('00000000-0000-0000-0000-0000000000c3', 'delete from public.broker_accounts where false'),
+  1::bigint, '刪除前先排隊，還沒鎖住要刪的帳戶');
+select is(pg_temp.queue_locks_taken(null, 'update public.broker_accounts set name = name where false'),
+  0::bigint, '沒有登入者的寫入不排隊');
 
 -- 刪除使用者時連帶刪除帳戶。實際由 supabase_auth_admin 執行，它沒有這張表的權限，所以接手預設的函式要用建立者的權限；
 -- 測試的角色不能切換成它，這裡只檢查設定，真的刪除由 e2e/localSupabase.ts 清除測試使用者時驗證
