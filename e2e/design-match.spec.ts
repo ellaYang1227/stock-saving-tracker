@@ -104,10 +104,16 @@ const TOAST_TRIGGERS = [
 
 async function measureToasts(recorder: Recorder, page: Page) {
   const card = page.locator('div.border:has(> svg):has(> div > b)')
+  await page.clock.install()
   for (const [index, { name, hasDescription, hasButton, hasClose }] of TOASTS.entries()) {
     // 重新整理讓畫面上只有這一張，不用等前一張消失
     await page.reload()
-    await button(section(page, '提示卡'), TOAST_TRIGGERS[index] ?? name).click()
+    const trigger = button(section(page, '提示卡'), TOAST_TRIGGERS[index] ?? name)
+    await trigger.waitFor()
+    // 成功與一般資訊的提示卡 3 秒後自動消失，機器忙時還沒量完就不見，所以觸發前先停住頁面的時鐘。
+    // 要等頁面畫好才停（載入時會用到計時器）；時鐘只能往後跳，停在一小時後，執行再慢也不會變成過去
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 60 * 60 * 1000)
+    await trigger.click()
     await expect(card).toHaveCount(1)
     await recordToast(recorder, `提示卡 ${name}`, {
       card,
@@ -116,6 +122,7 @@ async function measureToasts(recorder: Recorder, page: Page) {
       button: hasButton ? card.getByRole('button', { name: /^(更新|再試一次)$/ }) : undefined,
       close: hasClose ? card.getByRole('button', { name: /關閉/ }).locator('svg') : undefined,
     })
+    await page.clock.resume()
   }
   await page.reload()
 }
