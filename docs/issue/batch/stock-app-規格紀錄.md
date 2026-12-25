@@ -179,5 +179,6 @@
 - 美股也有預設帳戶：台股、美股各最多一個，彼此獨立，開關、「預設」標籤、更換說明沿用台股樣式（原型沒有畫）；美股預設帳戶只剩一個時仍可刪除，台股維持不能刪。原因是新增交易會自動帶入預設帳戶，美股有兩個以上帳戶時也需要。取代「預設帳戶只有台股有」；資料庫的接手規則改成同市場最早新增的接手（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q22，Ella）。
 - 編輯券商帳戶時只儲存有改過的欄位，避免蓋掉別的裝置剛改的設定；沒改任何欄位按「完成」時，看得到的行為不變（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q23，Ella）。
 - 編輯美股帳戶時，交割幣別和換匯點差當成一組，改了其中一個就兩個一起存，以最後儲存的為準（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q24，Ella）。
+- 編輯券商帳戶的頁面開著時，別台裝置改了同一個帳戶，App 重新讀取資料後，還沒動過的欄位跟著更新、改過的保留；交割幣別和換匯點差是一組，動過其中一個就兩個都保留。補充 Q23，仍然只儲存改過的欄位（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q25，Ella，2026-12-25）。
 - 手動做時，寫程式和測試也由不同的 agent 做；手動開 PR、貼審查結果、重新送審維持先給 Ella 看（CLAUDE.md〈流程〉；寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/43）（Ella）。
 - 每則審查留言都固定顯示「風險等級說明」，沒有內容的修正類型照舊不列（寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/44）（Ella）。
