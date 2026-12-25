@@ -1,10 +1,10 @@
 import { NavLink } from 'react-router'
 import { TABS } from '@/app/tabs'
 
-/** 底部分頁列：有手勢列的手機高 78px，和原型相同（原型下方的 16px 就是手勢列的位置，所以安全區 34px 要扣掉 18px）；沒有手勢列時 62px */
+/** 底部分頁列：有手勢列的手機高 78px，和原型相同（下方 16px 就是手勢列的位置）；沒有手勢列時 62px */
 export function TabBar() {
   return (
-    <nav aria-label="主選單" className="border-t border-line bg-surface-nav px-1 pt-2 pb-[max(0px,calc(env(safe-area-inset-bottom)-18px))] backdrop-blur-md">
+    <nav aria-label="主選單" className="border-t border-line bg-surface-nav px-1 pt-2 pb-[min(16px,env(safe-area-inset-bottom))] backdrop-blur-md">
       <ul className="flex">
         {TABS.map((tab) => (
           <li key={tab.path} className="flex-1">
