@@ -175,5 +175,6 @@
 - US-1.4 的驗收測試 T1～T42 與 15 個細節都照建議：第一個台股帳戶自動設為預設、沒有帳戶的市場不顯示標題、取消不詢問、台股費用只收整數、錯誤與提示文字等，內容見 https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q8～Q18（Ella）。
 - 欄位提示文字改用次要文字色 `--mute`，所有輸入框一致，取代原型的瀏覽器預設灰（深色對比 3.93，不到 4.5）（ui-rules.md〈表單〉、https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q19，Ella）。
 - 目前的預設帳戶不能直接關掉預設，編輯頁的開關下方加說明「要更換預設帳戶，請到另一個帳戶開啟」，原型沒有這行（ui-rules.md〈表單〉、https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q20，Ella）。
+- 預設帳戶不提供刪除按鈕，也不另外說明原因；把另一個帳戶設為預設後，原本的帳戶才可以刪。取代同一天「刪掉預設後由台股清單最前面的接手」的畫面行為，資料庫保留接手的規則當防護（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q21，Ella）。
 - 手動做時，寫程式和測試也由不同的 agent 做；手動開 PR、貼審查結果、重新送審維持先給 Ella 看（CLAUDE.md〈流程〉；寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/43）（Ella）。
 - 每則審查留言都固定顯示「風險等級說明」，沒有內容的修正類型照舊不列（寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/44）（Ella）。

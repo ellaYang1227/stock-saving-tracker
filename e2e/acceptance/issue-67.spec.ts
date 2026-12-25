@@ -18,6 +18,7 @@ import { test as base } from '../localSupabase.ts'
 // - AC3「新增交易時自動帶入手續費，也可手動修改」：同上
 // - AC4「修改費率只影響之後的交易，不改寫舊紀錄」：等 US-2.1，這裡只確認卡片最下面的說明文字
 // - AC5「記錄換匯、美股交易換算時使用點差」：在 US-10.3、US-2.1
+// 「刪除預設帳戶後由清單最前面的接手」在畫面上走不到（預設帳戶不顯示刪除，Q21），由 supabase/tests/ 驗證
 
 type Market = '台股' | '美股'
 type RecordKind = '交易' | '股利'
@@ -520,18 +521,42 @@ test.describe('AC3 預設帳戶', () => {
     })
   })
 
-  test('AC3 T13 刪掉預設帳戶後，由台股清單最前面（最早新增）的接手', async ({ page }) => {
-    // 美股比較早新增，也不會接手
-    await addAccount(page, '永豐美股', { market: '美股' })
+  test('AC3 T13 目前的預設帳戶不顯示刪除，改設另一個帳戶為預設後才可以刪除', async ({ page }) => {
     await addAccount(page, '富邦證券')
-    await addAccount(page, '國泰證券', { isDefault: true })
-    await addAccount(page, '元大證券')
-    await deleteAccount(page, '國泰證券')
-
-    await page.reload()
+    await addAccount(page, '國泰證券')
     await expect(row(page, '富邦證券')).toContainText('預設')
-    await expect(row(page, '元大證券')).not.toContainText('預設')
-    await expect(row(page, '永豐美股')).not.toContainText('預設')
+
+    await test.step('預設帳戶不顯示刪除，也沒有另外的說明', async () => {
+      await openAccount(page, '富邦證券')
+      await expectCannotDelete(page, '富邦證券')
+      await expectSelected(defaultSwitch(page), true)
+      await expect(page.getByText(/刪除/), '沒有任何和刪除有關的說明').toHaveCount(0)
+      await finishEdit(page)
+      await expectSettings(page)
+    })
+
+    await test.step('把另一個帳戶設為預設', async () => {
+      await openAccount(page, '國泰證券')
+      await expect(action(page, '刪除這個帳戶'), '還不是預設時可以刪除').toBeVisible()
+      await defaultSwitch(page).click()
+      await finishEdit(page)
+      await expectSettings(page)
+      await expect(row(page, '國泰證券')).toContainText('預設')
+    })
+
+    await test.step('新的預設帳戶不顯示刪除', async () => {
+      await openAccount(page, '國泰證券')
+      await expectCannotDelete(page, '國泰證券')
+      await finishEdit(page)
+      await expectSettings(page)
+    })
+
+    await test.step('原本的預設帳戶可以刪除，預設不變', async () => {
+      await deleteAccount(page, '富邦證券')
+      await page.reload()
+      await expect(row(page, '國泰證券')).toContainText('預設')
+      await expect(row(page, '富邦證券')).toHaveCount(0)
+    })
   })
 
   test('AC3 T33 第一個台股帳戶沒開「設為預設帳戶」，儲存後也自動成為預設', async ({ page }) => {
@@ -783,15 +808,18 @@ test.describe('AC7 刪除帳戶', () => {
     await expect(row(page, '國泰證券'), '重新整理後也沒有').toHaveCount(0)
   })
 
-  for (const [market, kind] of [
-    ['台股', '交易'],
-    ['台股', '股利'],
-    ['美股', '交易'],
+  for (const [market, kind, isDefault] of [
+    ['台股', '交易', false],
+    ['台股', '交易', true],
+    ['台股', '股利', false],
+    ['美股', '交易', false],
   ] as const) {
     const title = kind === '交易' ? '有交易紀錄（已經全部賣出）' : '只有股利紀錄'
-    test(`AC7 T24 ${title}的${market}帳戶不顯示刪除，改顯示說明`, async ({ page, addRecord }) => {
+    test(`AC7 T24 ${title}的${market}${isDefault ? '預設' : ''}帳戶不顯示刪除，改顯示說明`, async ({ page, addRecord }) => {
+      // 第一個台股帳戶會自動成為預設、不能刪除，所以沒有紀錄的帳戶用第三個來比對
       await addAccount(page, '元大證券', { market })
-      await addAccount(page, '國泰證券', { market })
+      await addAccount(page, '國泰證券', { market, isDefault })
+      await addAccount(page, '富邦證券', { market })
       await addRecord('國泰證券', kind, market)
       await page.reload()
 
@@ -801,7 +829,7 @@ test.describe('AC7 刪除帳戶', () => {
 
       // 另一個沒有紀錄的帳戶不受影響
       await finishEdit(page)
-      await openAccount(page, '元大證券')
+      await openAccount(page, '富邦證券')
       await expect(action(page, '刪除這個帳戶')).toBeVisible()
       await expect(page.getByText(USED_NOTE, { exact: true })).toHaveCount(0)
     })
