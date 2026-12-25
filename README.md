@@ -77,7 +77,8 @@ npm run dev
 |---|---|
 | `npm test` | **推送前必跑**：邏輯與元件測試（Vitest，跑一次） |
 | `npm run test:watch` | 改程式時讓 Vitest 持續重跑 |
-| `npm run test:e2e` | **推送前必跑**：畫面與操作測試（Playwright），先建置再用 `vite preview` 跑 390、360、1280 三種寬度，用到範例畫面的驗收測試另外連開發伺服器（port 4175）；`e2e/sheet-form-error.spec.ts`、`e2e/form-focus.spec.ts` 自己啟動開發伺服器（隨機 port，設 `E2E_SKIP_ACCEPTANCE=1` 時也會）。第一次要先 `npx playwright install chromium`；只跑共用的畫面測試、不跑驗收測試時加環境變數 `E2E_SKIP_ACCEPTANCE=1` |
+| `npm run test:e2e` | **推送前必跑**：畫面與操作測試（Playwright），先建置再用 `vite preview` 跑 390、360、1280 三種寬度，用到範例畫面的驗收測試另外連開發伺服器（port 4175）；`e2e/sheet-form-error.spec.ts`、`e2e/form-focus.spec.ts`、`e2e/design-match.spec.ts` 自己啟動開發伺服器（隨機 port，設 `E2E_SKIP_ACCEPTANCE=1` 時也會）。第一次要先 `npx playwright install chromium`；只跑共用的畫面測試、不跑驗收測試時加環境變數 `E2E_SKIP_ACCEPTANCE=1` |
+| `node e2e/design/measure-prototype.ts <HTML 路徑> <原型版本>` | 原型改了、或新增要比對的共用元件時才跑：從另存的原型 HTML 重量比對基準 `e2e/design/prototype.json` |
 
 ### 本機 Supabase
 
@@ -113,7 +114,7 @@ stock-saving-tracker/
 │   ├── code-review/              # PR 審查完整版（不進版控）
 │   ├── design/                   # 介面規則與 App 圖示原始檔
 │   └── issue/                    # 還沒結案的 issue 檔；batch/ 放批次清單與規格紀錄，archive/ 放 GitHub 已結案的
-├── e2e/                          # Playwright 測試；acceptance/ 放每張功能卡的驗收測試（檔名帶 issue 編號，自動開發不能改）
+├── e2e/                          # Playwright 測試；acceptance/ 放每張功能卡的驗收測試（檔名帶 issue 編號，自動開發不能改）；design/ 放和原型比對的基準與量法
 ├── public/icons/                 # 由 npm run icons 產生，請勿手改
 ├── scripts/                      # 開發用的 Node 腳本
 ├── src/
@@ -178,7 +179,7 @@ npx supabase test db   # 有改 supabase/ 才需要，要先 npx supabase start
 |---|---|
 | 資料庫權限（RLS、grant、排程紀錄表） | ✅ pgTAP，`supabase/tests/`，本機與 CI 都跑 |
 | 前端元件與邏輯 | ⚠️ Vitest＋Testing Library（jsdom），目前只有共用表單、提示卡；測試檔放在被測檔旁邊，命名 `*.test.ts(x)` |
-| 畫面與操作 | ⚠️ Playwright，390×844（基準）、360、1280 三種寬度；目前只有 App 外框與分頁列（跑在建置後的檔案）、底部視窗表單送出失敗時的焦點與紅框、欄位聚焦的外框（用到範例畫面，跑在開發伺服器），放 `e2e/`。每張功能卡的驗收測試放 `e2e/acceptance/`，檔名帶 issue 編號 |
+| 畫面與操作 | ⚠️ Playwright，390×844（基準）、360、1280 三種寬度；目前只有 App 外框與分頁列（跑在建置後的檔案）、底部視窗表單送出失敗時的焦點與紅框、欄位聚焦的外框、共用元件和原型的尺寸與顏色比對（用到範例畫面，跑在開發伺服器），放 `e2e/`。每張功能卡的驗收測試放 `e2e/acceptance/`，檔名帶 issue 編號 |
 | 需要登入、資料庫的畫面 | ❌ 還沒有：測試用的建置清空了 Supabase 設定，不會連到正式專案；之後改連本機 Supabase（`npx supabase start`） |
 | 已完成的功能卡（US-0.1～US-0.4）的驗收測試 | ❌ 沒有補，之後改到時再補 |
 | 排程程式（Edge Function） | ⚠️ 時段日期、備援延遲門檻、三處時段一致、每日檢查的通知內容有單元測試（`slots.test.ts`、`slots.consistency.test.ts`、`daily-check/report.test.ts`），CI 的「lint 與建置」會跑，連同 `index.ts` 的型別檢查。本機要跑時執行 `npx deno test --allow-read supabase/functions`；其他在本機用 `functions serve` 以 curl 實測 |

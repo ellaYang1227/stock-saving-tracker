@@ -16,6 +16,7 @@ import { useToast } from '@/components/toast/useToast'
 import { Button, TextButton } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ChevronRightIcon } from '@/components/ui/Icons'
+import { PageTitle } from '@/components/ui/PageTitle'
 import { throwFormError, type ConstraintMap } from '@/lib/dbErrors'
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -25,7 +26,7 @@ export default function DevComponentsPage() {
   return (
     <>
       <title>共用元件範例｜存股小帳本</title>
-      <h1 className="text-2xl font-bold">共用元件範例</h1>
+      <PageTitle>共用元件範例</PageTitle>
       <p className="mt-1 text-[13px] text-mute">只在本機開發時開得到，不進正式站。</p>
       <ButtonsDemo />
       <Section title="卡片">
@@ -298,6 +299,19 @@ function ToastDemo() {
           }
         >
           帶按鈕（紅）
+        </Button>
+        <Button
+          variant="secondary"
+          onClick={() =>
+            show({
+              kind: 'err',
+              title: '登入沒有完成',
+              description: '請確認網路後再試一次',
+              action: { label: '再試一次', onClick: () => show({ kind: 'info', title: '按了再試一次' }) },
+            })
+          }
+        >
+          帶按鈕＋說明（紅）
         </Button>
       </div>
       <Link
