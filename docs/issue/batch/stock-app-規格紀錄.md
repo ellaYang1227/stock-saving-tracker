@@ -182,3 +182,4 @@
 - 編輯券商帳戶的頁面開著時，別台裝置改了同一個帳戶，App 重新讀取資料後，還沒動過的欄位跟著更新、改過的保留；交割幣別和換匯點差是一組，動過其中一個就兩個都保留。補充 Q23，仍然只儲存改過的欄位（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q25，Ella，2026-12-25）。
 - 手動做時，寫程式和測試也由不同的 agent 做；手動開 PR、貼審查結果、重新送審維持先給 Ella 看（CLAUDE.md〈流程〉；寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/43）（Ella）。
 - 每則審查留言都固定顯示「風險等級說明」，沒有內容的修正類型照舊不列（寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/44）（Ella）。
+- 編輯券商帳戶時，欄位改回原本的值算「沒動過」，會跟著別台裝置更新。例外是儲存時斷線（顯示「無法儲存」，不確定有沒有存進去）：保留畫面上的值，下次按「完成」一起存，別台裝置也改了同一欄時以這一頁的值為準；「設為預設帳戶」開關不適用，重新讀取後照實際狀態顯示。補充 Q25（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q26，Ella，2026-12-25）。
