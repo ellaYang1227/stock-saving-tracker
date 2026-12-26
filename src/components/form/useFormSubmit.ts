@@ -1,8 +1,8 @@
-import { useRef, useState, type FormEvent, type RefObject } from 'react'
+import { useId, useRef, useState, type FormEvent, type RefObject } from 'react'
 import type { FieldValues, Path, UseFormReturn } from 'react-hook-form'
 import { useToast } from '@/components/toast/useToast'
 import { logError } from '@/lib/logError'
-import { isFieldSubmitError } from '@/lib/submitError'
+import { ExplainedSubmitError, isFieldSubmitError } from '@/lib/submitError'
 
 type UseFormSubmitOptions<TInput extends FieldValues, TOutput extends FieldValues> = {
   form: UseFormReturn<TInput, unknown, TOutput>
@@ -32,6 +32,8 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
   leavesOnSuccess,
 }: UseFormSubmitOptions<TInput, TOutput>) {
   const { show } = useToast()
+  // 同一個表單的錯誤提示卡共用一個 id：再次失敗時換掉前一張，不會疊在一起
+  const errorToastId = useId()
   const [submitError, setSubmitError] = useState<SubmitError | null>(null)
   // 不靠 render 當下的 isSubmitting：很快按兩次時兩次都可能讀到 false
   const isBusyRef = useRef(false)
@@ -92,10 +94,13 @@ export function useFormSubmit<TInput extends FieldValues, TOutput extends FieldV
       logError('表單送出失敗', error)
       const message = {
         title: '無法儲存',
-        description: `網路不穩或伺服器暫時沒有回應。你填的內容都還在，請再按一次${submitLabel}。`,
+        description:
+          error instanceof ExplainedSubmitError
+            ? error.message
+            : `網路不穩或伺服器暫時沒有回應。你填的內容都還在，請再按一次${submitLabel}。`,
       }
       if (showErrorInForm) setSubmitError(message)
-      else show({ kind: 'err', ...message })
+      else show({ id: errorToastId, kind: 'err', ...message })
     } finally {
       isBusyRef.current = isSaved && leavesOnSuccess
     }

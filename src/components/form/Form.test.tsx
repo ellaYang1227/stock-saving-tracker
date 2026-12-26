@@ -8,7 +8,8 @@ import { TextField } from '@/components/form/TextField'
 import { useZodForm } from '@/components/form/useZodForm'
 import { ToastProvider } from '@/components/toast/ToastProvider'
 import { ToastViewport } from '@/components/toast/ToastViewport'
-import { FieldSubmitError } from '@/lib/submitError'
+import { useToast } from '@/components/toast/useToast'
+import { ExplainedSubmitError, FieldSubmitError } from '@/lib/submitError'
 
 const schema = z.object({ name: z.string().trim().min(1, '請輸入名稱') })
 
@@ -108,6 +109,90 @@ describe('共用表單', () => {
 
     expect(await screen.findByText('無法儲存')).toBeInTheDocument()
     expect(field).toHaveValue('台積電')
+  })
+})
+
+describe('再次儲存失敗的提示卡', () => {
+  const NETWORK = '網路不穩或伺服器暫時沒有回應。你填的內容都還在，請再按一次儲存。'
+  const cardTitles = () => screen.queryAllByText(/./, { selector: 'b' }).map((node) => node.textContent)
+
+  beforeEach(() => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  function OtherToast() {
+    const { show } = useToast()
+    return (
+      <button type="button" onClick={() => show({ kind: 'err', title: '登入沒有完成' })}>
+        其他提示
+      </button>
+    )
+  }
+
+  /** 兩個表單和其他來源共用提示卡；第一個表單照 errors 的順序失敗 */
+  async function setup(...errors: Error[]) {
+    const user = userEvent.setup()
+    const onSubmit = vi.fn<NameFormProps['onSubmit']>()
+    for (const error of errors) onSubmit.mockRejectedValueOnce(error)
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <NameForm onSubmit={onSubmit} />
+          <NameForm onSubmit={() => Promise.reject(new Error('network'))} />
+          <OtherToast />
+          <ToastViewport />
+        </ToastProvider>
+      </MemoryRouter>,
+    )
+    for (const field of screen.getAllByRole('textbox', { name: /名稱/ })) await user.type(field, '台積電')
+    const submit = async (index: number) => {
+      const button = screen.getAllByRole('button', { name: '儲存' })[index]
+      if (!button) throw new Error('找不到儲存按鈕')
+      await user.click(button)
+      await vi.waitFor(() => expect(screen.getAllByRole('button', { name: '儲存' })).toHaveLength(2))
+    }
+    return { user, onSubmit, submit }
+  }
+
+  it('先斷線、再因為已知原因失敗：只有一張，說明換成新的，報讀也換成新的', async () => {
+    const { submit } = await setup(new Error('network'), new ExplainedSubmitError('已知的原因。'))
+    await submit(0)
+    expect(await screen.findByText(NETWORK)).toBeInTheDocument()
+
+    await submit(0)
+    expect(await screen.findByText('已知的原因。')).toBeInTheDocument()
+    expect(cardTitles()).toEqual(['無法儲存'])
+    expect(screen.queryByText(NETWORK)).not.toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('無法儲存。已知的原因。')
+  })
+
+  it('連續斷線兩次：只有一張，說明不變', async () => {
+    const { onSubmit, submit } = await setup(new Error('network'), new Error('network'))
+    await submit(0)
+    await screen.findByText(NETWORK)
+    await submit(0)
+
+    await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(2))
+    expect(cardTitles()).toEqual(['無法儲存'])
+    expect(screen.getByText(NETWORK)).toBeInTheDocument()
+  })
+
+  it('只換掉自己的提示卡，其他來源和另一個表單的都留著', async () => {
+    const { user, submit } = await setup(new Error('network'), new ExplainedSubmitError('已知的原因。'))
+    await submit(0)
+    await screen.findByText(NETWORK)
+    await user.click(screen.getByRole('button', { name: '其他提示' }))
+    await submit(1)
+    await vi.waitFor(() => expect(cardTitles()).toEqual(['無法儲存', '登入沒有完成', '無法儲存']))
+
+    await submit(0)
+    await screen.findByText('已知的原因。')
+    expect(cardTitles()).toEqual(['無法儲存', '無法儲存', '登入沒有完成'])
+    expect(screen.getAllByText(NETWORK)).toHaveLength(1)
   })
 })
 

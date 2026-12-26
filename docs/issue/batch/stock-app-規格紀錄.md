@@ -189,3 +189,5 @@
 
 - 欄位有驗證錯誤時，下方只顯示錯誤文字，不顯示說明文字；錯誤消失後說明再出現。所有有說明的共用欄位都一樣（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q27，Ella）。
 - 美股帳戶從外幣交割切成台幣交割時，換匯點差填 0.03，和新增帳戶的預設值相同，新增頁、編輯頁都一樣；使用者已填寫的值保留（填的或存的是 0 也算，清空不算）。外幣交割存的 0 是系統存的，不算使用者填的；外幣交割儲存時點差仍然存 0（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q28，Ella）。
+- 設為預設時斷線、其實已存好，之後關掉開關再按「完成」時，「無法儲存」的說明改寫「這個帳戶已經是預設帳戶。要更換，請到另一個帳戶開啟。」（https://github.com/ellaYang1227/stock-saving-tracker/issues/72〈已確認〉Q1，Ella）。
+- 同一個表單再次儲存失敗時，新的提示卡取代前一張，不疊在一起（ui-rules.md〈回饋與狀態〉、https://github.com/ellaYang1227/stock-saving-tracker/issues/72〈已確認〉Q2，Ella）。

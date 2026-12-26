@@ -13,3 +13,8 @@ export class FieldSubmitError<TName extends string = string> extends Error {
 export function isFieldSubmitError(error: unknown): error is FieldSubmitError {
   return error instanceof FieldSubmitError
 }
+
+/** 對不到欄位、但知道原因的錯誤；Form 用 message 當錯誤提示卡的說明，取代「網路不穩…」 */
+export class ExplainedSubmitError extends Error {
+  override readonly name = 'ExplainedSubmitError'
+}

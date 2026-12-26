@@ -367,6 +367,7 @@ describe('編輯途中重新讀取與儲存結果不確定', () => {
   const EDIT_PATH = `/settings/accounts/${ACCOUNT.id}`
   const DISCOUNT = '整股折扣（折）'
   const MIN_FEE = '整股最低手續費（元）'
+  const DISCONNECTED = '網路不穩或伺服器暫時沒有回應。你填的內容都還在，請再按一次完成。'
   const textbox = (name: string) => screen.getByRole('textbox', { name })
   const done = () => screen.getByRole('button', { name: '完成' })
   const patches = () => writes().map(([, body]) => JSON.parse(String(body)) as unknown)
@@ -546,15 +547,27 @@ describe('編輯途中重新讀取與儲存結果不確定', () => {
       request.mockResolvedValueOnce({ status: 200, json: [latest] })
       await user.click(done())
     }
-    /** 留在原頁：提示無法儲存，開關變回「開」、不能關 */
+    /** 留在原頁：只有一張「無法儲存」並說明原因（斷線那張被換掉），開關變回「開」、不能關 */
     async function expectStillDefault() {
       await vi.waitFor(async () => expect(await defaultSwitch()).toBeChecked())
-      // 斷線時一張，這次再一張
-      expect(await screen.findAllByText('無法儲存')).toHaveLength(2)
+      expect(await screen.findByText('這個帳戶已經是預設帳戶。要更換，請到另一個帳戶開啟。')).toBeInTheDocument()
+      expect(screen.getAllByText('無法儲存')).toHaveLength(1)
+      expect(screen.queryByText(DISCONNECTED)).not.toBeInTheDocument()
       expect(await defaultSwitch()).toHaveAccessibleDescription(DEFAULT_HINT)
       expect(screen.queryByText('設定頁')).not.toBeInTheDocument()
       expect(screen.queryByText('已更新券商帳戶')).not.toBeInTheDocument()
     }
+
+    it('連續斷線兩次：只有一張「無法儲存」，說明維持網路不穩', async () => {
+      const { user } = await submitDefault(swapped)
+      expect(screen.getByText(DISCONNECTED)).toBeInTheDocument()
+      await user.click(done())
+      await vi.waitFor(() => expect(patches()).toHaveLength(2))
+      await screen.findByRole('button', { name: '完成' })
+
+      expect(screen.getAllByText('無法儲存')).toHaveLength(1)
+      expect(screen.getByText(DISCONNECTED)).toBeInTheDocument()
+    })
 
     it('資料庫已存好：關掉開關，重新讀取後變回「開」、不能關，並顯示更換說明', async () => {
       const { user, respond } = await submitDefault(swapped)
