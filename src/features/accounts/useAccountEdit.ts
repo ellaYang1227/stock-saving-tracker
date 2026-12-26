@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react'
 import type { FieldValues, UseFormReturn } from 'react-hook-form'
 import { getFieldUpdates, type AccountChanges, type UnconfirmedKeys } from '@/features/accounts/accountChanges'
-import { isFieldSubmitError } from '@/lib/submitError'
+import { ExplainedSubmitError, isFieldSubmitError } from '@/lib/submitError'
 
 type AccountValues = FieldValues & { is_default: boolean }
 
@@ -70,7 +70,7 @@ export function useAccountEdit<TInput extends FieldValues, TOutput extends Accou
     // 上次其實已經設為預設，不能直接關掉：當成失敗留在原頁，開關會跟著最新內容變回「開」。
     // 只在這一頁送出過時才檢查；別的裝置設為預設、這一頁沒動過開關時照常離開
     if (isDefaultUnconfirmedRef.current && !values.is_default && saved.is_default) {
-      throw new Error('目前的預設帳戶不能直接關掉')
+      throw new ExplainedSubmitError('這個帳戶已經是預設帳戶。要更換，請到另一個帳戶開啟。')
     }
     isSavedRef.current = true
     onSaved()

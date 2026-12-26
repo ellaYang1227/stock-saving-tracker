@@ -9,7 +9,7 @@ import { useUnsavedChanges } from '@/lib/useUnsavedChanges'
 
 type FormProps<TInput extends FieldValues, TOutput extends FieldValues> = {
   form: UseFormReturn<TInput, unknown, TOutput>
-  /** 丟出 FieldSubmitError 會顯示在欄位下方；其他錯誤顯示錯誤提示卡（或表單內的錯誤卡），內容保留可以再送一次 */
+  /** 丟出 FieldSubmitError 會顯示在欄位下方；ExplainedSubmitError 用它的說明，和其他錯誤一樣顯示錯誤提示卡（或表單內的錯誤卡），內容保留可以再送一次 */
   onSubmit: (values: TOutput) => Promise<void>
   submitLabel: string
   /** 獨立一頁的表單才給：最上面顯示標題列，「取消」改放在標題列左邊；onSubmit 成功後要離開這一頁 */
