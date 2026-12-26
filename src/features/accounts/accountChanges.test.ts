@@ -74,7 +74,7 @@ describe('沒收到儲存結果的欄位', () => {
 describe('重新讀取後要換掉的欄位', () => {
   const TW_INPUT = { ...NEW_TW_ACCOUNT, name: '元大證券' }
   const US_INPUT = { ...NEW_US_ACCOUNT, name: '永豐美股' }
-  const US_FOREIGN_INPUT: UsAccountInput = { ...US_INPUT, settlement_currency: 'USD', fx_spread: '0' }
+  const US_FOREIGN_INPUT: UsAccountInput = { ...US_INPUT, settlement_currency: 'USD', fx_spread: '0.03' }
 
   it('內容沒變時不換', () => {
     expect(getFieldUpdates(TW_INPUT, { ...TW_INPUT }, { ...TW_INPUT })).toEqual({})
@@ -92,9 +92,10 @@ describe('重新讀取後要換掉的欄位', () => {
   })
 
   it('交割幣別和換匯點差都沒動過時一起換', () => {
-    expect(getFieldUpdates(US_INPUT, { ...US_INPUT }, US_FOREIGN_INPUT)).toEqual({
+    const base = { ...US_INPUT, fx_spread: '0.05' }
+    expect(getFieldUpdates(base, { ...base }, US_FOREIGN_INPUT)).toEqual({
       settlement_currency: 'USD',
-      fx_spread: '0',
+      fx_spread: '0.03',
     })
   })
 
@@ -107,6 +108,13 @@ describe('重新讀取後要換掉的欄位', () => {
         fx_spread: '0.05',
       }),
     ).toEqual({})
+  })
+
+  it('前後都是外幣交割時，保留之前填的點差，其他欄位照常更新', () => {
+    const current = { ...US_FOREIGN_INPUT, fx_spread: '0.08' }
+    expect(getFieldUpdates(US_FOREIGN_INPUT, current, { ...US_FOREIGN_INPUT, us_fee_rate: '0.3' })).toEqual({
+      us_fee_rate: '0.3',
+    })
   })
 
   it('改成台幣交割填了點差、又改回外幣交割，算沒動過', () => {

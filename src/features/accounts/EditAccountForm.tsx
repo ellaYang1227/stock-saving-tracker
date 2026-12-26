@@ -10,6 +10,7 @@ import { getTwChanges, getUsChanges, type AccountChanges } from '@/features/acco
 import type { BrokerAccount, TwAccount, UsAccount } from '@/features/accounts/accountList'
 import { Note } from '@/features/accounts/Note'
 import {
+  NEW_US_ACCOUNT,
   twAccountSchema,
   usAccountSchema,
   type TwAccountInput,
@@ -35,7 +36,8 @@ const toUsInput = (account: UsAccount): UsAccountInput => ({
   us_fee_rate: String(account.us_fee_rate),
   us_min_fee: String(account.us_min_fee),
   settlement_currency: account.settlement_currency,
-  fx_spread: String(account.fx_spread),
+  // 外幣交割存的 0 不是使用者填的：先放新增時的預設值，切成台幣交割才會看到；外幣交割儲存時仍是 0（Q28）
+  fx_spread: account.settlement_currency === 'USD' ? NEW_US_ACCOUNT.fx_spread : String(account.fx_spread),
   is_default: account.is_default,
 })
 

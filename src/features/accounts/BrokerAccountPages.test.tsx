@@ -735,3 +735,131 @@ describe('編輯途中重新讀取與儲存結果不確定', () => {
     expect(patches()).toEqual([{ settlement_currency: 'TWD', fx_spread: 0.08 }])
   })
 })
+
+describe('切換交割幣別時的換匯點差', () => {
+  const FOREIGN_ACCOUNT = { ...US_ACCOUNT, settlement_currency: 'USD', fx_spread: 0 }
+  const SPREAD_HINT = '每 1 美元加幾元'
+  const spread = () => screen.getByRole('textbox', { name: '換匯點差（元）' })
+  const patches = () => writes().map(([, body]) => JSON.parse(String(body)) as unknown)
+
+  function mockAccount(account: typeof US_ACCOUNT) {
+    request.mockImplementation(() => Promise.resolve({ status: 200, json: [account] }))
+  }
+  async function openEdit(account: typeof US_ACCOUNT) {
+    mockAccount(account)
+    renderAt('/settings', `/settings/accounts/${account.id}`)
+    await nameField()
+    return userEvent.setup()
+  }
+  async function openNew() {
+    mockAccount(US_ACCOUNT)
+    renderAt('/settings/accounts/new')
+    await nameField()
+    const user = userEvent.setup()
+    await user.click(screen.getByRole('button', { name: '美股' }))
+    return user
+  }
+  type User = ReturnType<typeof userEvent.setup>
+  const toTwd = (user: User) => user.click(screen.getByRole('button', { name: '台幣交割' }))
+  const toUsd = (user: User) => user.click(screen.getByRole('button', { name: '外幣交割' }))
+  const finish = async (user: User) => {
+    await user.click(screen.getByRole('button', { name: '完成' }))
+    await screen.findByText('設定頁')
+  }
+  async function refetchWith(account: typeof US_ACCOUNT) {
+    mockAccount(account)
+    window.dispatchEvent(new Event('visibilitychange'))
+    await vi.waitFor(() =>
+      expect(screen.getByRole('textbox', { name: '手續費率（%）' })).toHaveValue(String(account.us_fee_rate)),
+    )
+  }
+
+  it('存的是外幣交割：切成台幣交割顯示 0.03，並存成 0.03', async () => {
+    const user = await openEdit(FOREIGN_ACCOUNT)
+    await toTwd(user)
+    expect(spread()).toHaveValue('0.03')
+    await finish(user)
+    expect(patches()).toEqual([{ settlement_currency: 'TWD', fx_spread: 0.03 }])
+  })
+
+  it.each(['直接切回', '清空點差後切回'])('存的是外幣交割：切成台幣交割再%s外幣交割，不算改過', async (how) => {
+    const user = await openEdit(FOREIGN_ACCOUNT)
+    await toTwd(user)
+    expect(hasUnsavedChanges()).toBe(true)
+    if (how.startsWith('清空')) await user.clear(spread())
+    await toUsd(user)
+    expect(hasUnsavedChanges()).toBe(false)
+    await finish(user)
+    expect(patches()).toEqual([])
+  })
+
+  it.each([0.05, 0])('存的點差是 %s：切外幣再切回台幣，仍是原本的值，不算改過', async (fx_spread) => {
+    const user = await openEdit({ ...US_ACCOUNT, fx_spread })
+    await toUsd(user)
+    await toTwd(user)
+    expect(spread()).toHaveValue(String(fx_spread))
+    expect(hasUnsavedChanges()).toBe(false)
+  })
+
+  it('台幣交割改成外幣交割，點差存 0', async () => {
+    const user = await openEdit({ ...US_ACCOUNT, fx_spread: 0.05 })
+    await toUsd(user)
+    await finish(user)
+    expect(patches()).toEqual([{ settlement_currency: 'USD', fx_spread: 0 }])
+  })
+
+  describe.each([
+    { page: '新增頁', open: openNew },
+    { page: '編輯頁', open: () => openEdit({ ...US_ACCOUNT, fx_spread: 0.05 }) },
+  ])('$page', ({ open }) => {
+    it.each(['0.08', '0', '-1'])('填「%s」後切外幣再切回台幣，保留填的值', async (value) => {
+      const user = await open()
+      await user.clear(spread())
+      await user.type(spread(), value)
+      await toUsd(user)
+      await toTwd(user)
+      expect(spread()).toHaveValue(value)
+    })
+
+    it.each(['清空', '只留空白'])('%s後切外幣再切回台幣，變成 0.03，不留錯誤訊息', async (how) => {
+      const user = await open()
+      await user.clear(spread())
+      if (how === '只留空白') await user.type(spread(), ' ')
+      await user.tab()
+      await vi.waitFor(() => expect(spread()).toHaveAccessibleDescription('請輸入換匯點差'))
+      await toUsd(user)
+      await toTwd(user)
+      expect(spread()).toHaveValue('0.03')
+      expect(spread()).toHaveAccessibleDescription(SPREAD_HINT)
+    })
+  })
+
+  it('清空點差後按已選的台幣交割，不算切換，維持空白', async () => {
+    const user = await openNew()
+    await user.clear(spread())
+    await toTwd(user)
+    expect(spread()).toHaveValue('')
+  })
+
+  it('沒動過時別的裝置改成外幣交割，更新後切成台幣交割顯示 0.03', async () => {
+    const user = await openEdit({ ...US_ACCOUNT, fx_spread: 0.05 })
+    await refetchWith({ ...FOREIGN_ACCOUNT, us_fee_rate: 0.3 })
+    expect(screen.queryByRole('textbox', { name: '換匯點差（元）' })).not.toBeInTheDocument()
+    expect(hasUnsavedChanges()).toBe(false)
+    await toTwd(user)
+    expect(spread()).toHaveValue('0.03')
+    await finish(user)
+    expect(patches()).toEqual([{ settlement_currency: 'TWD', fx_spread: 0.03 }])
+  })
+
+  it('填過點差後切回外幣交割，重新讀取後再切成台幣交割，仍是填的值', async () => {
+    const user = await openEdit(FOREIGN_ACCOUNT)
+    await toTwd(user)
+    await user.clear(spread())
+    await user.type(spread(), '0.08')
+    await toUsd(user)
+    await refetchWith({ ...FOREIGN_ACCOUNT, us_fee_rate: 0.3 })
+    await toTwd(user)
+    expect(spread()).toHaveValue('0.08')
+  })
+})

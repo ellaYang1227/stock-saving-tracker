@@ -8,13 +8,15 @@ export function useField(name: string, { required, hint }: { required?: boolean;
   const { register, getFieldState } = useFormContext()
   const formState = useFormState({ name })
   const error = getFieldState(name, formState).error?.message
+  // 有錯誤時說明不顯示，只關聯顯示中的那一個
+  const visibleHintId = hint ? hintId : undefined
   return {
     shell: { required, errorId, error, hintId, hint },
     control: {
       ...register(name),
       'aria-required': required || undefined,
       'aria-invalid': error ? true : undefined,
-      'aria-describedby': [error && errorId, hint && hintId].filter(Boolean).join(' ') || undefined,
+      'aria-describedby': error ? errorId : visibleHintId,
     },
   }
 }

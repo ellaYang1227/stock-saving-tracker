@@ -1,4 +1,4 @@
-import { useWatch } from 'react-hook-form'
+import { useFormContext, useWatch } from 'react-hook-form'
 import { SegmentedField } from '@/components/form/SegmentedField'
 import { SwitchField } from '@/components/form/SwitchField'
 import { TextField } from '@/components/form/TextField'
@@ -9,7 +9,7 @@ import {
   toOptions,
   US_ACCOUNT_TYPE_LABELS,
 } from '@/features/accounts/options'
-import type { TwAccountInput, UsAccountInput } from '@/features/accounts/schema'
+import { NEW_US_ACCOUNT, type TwAccountInput, type UsAccountInput } from '@/features/accounts/schema'
 
 // 新增頁與編輯頁共用的欄位；要放在 Form 裡
 
@@ -60,7 +60,17 @@ export function TwAccountFields({ isDefaultLocked }: AccountFieldsProps) {
 }
 
 export function UsAccountFields({ isDefaultLocked }: AccountFieldsProps) {
+  const { getValues, setValue, clearErrors } = useFormContext<UsAccountInput>()
   const settlement = useWatch<UsAccountInput, 'settlement_currency'>({ name: 'settlement_currency' })
+
+  // 點差空白不算填過：切換時就填回預設值，切回台幣交割才會看到；填過的（包括 0、還沒通過驗證的）保留
+  // （Ella，2026-12-26，https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q28）
+  const fillBlankSpread = () => {
+    if (getValues('fx_spread').trim() !== '') return
+    setValue('fx_spread', NEW_US_ACCOUNT.fx_spread, { shouldDirty: true })
+    clearErrors('fx_spread')
+  }
+
   return (
     <>
       <NameField placeholder="例如 永豐複委託、Firstrade" />
@@ -69,7 +79,12 @@ export function UsAccountFields({ isDefaultLocked }: AccountFieldsProps) {
         <NumberField<UsAccountInput> name="us_fee_rate" label="手續費率（%）" />
         <NumberField<UsAccountInput> name="us_min_fee" label="最低手續費（美元）" />
       </div>
-      <SegmentedField name="settlement_currency" label="交割幣別" options={toOptions(SETTLEMENT_LABELS)} />
+      <SegmentedField
+        name="settlement_currency"
+        label="交割幣別"
+        options={toOptions(SETTLEMENT_LABELS)}
+        onChange={fillBlankSpread}
+      />
       {settlement === 'TWD' && (
         <div className={GRID_CLASS}>
           <NumberField<UsAccountInput> name="fx_spread" label="換匯點差（元）" hint="每 1 美元加幾元" />
