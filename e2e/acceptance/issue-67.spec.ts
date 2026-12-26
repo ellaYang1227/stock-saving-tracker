@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { test as base } from '../localSupabase.ts'
 
 // https://github.com/ellaYang1227/stock-saving-tracker/issues/67
@@ -6,6 +7,7 @@ import { test as base } from '../localSupabase.ts'
 //
 // 連本機 Supabase，每個測試用自己的測試使用者（user），結束後自動清掉。
 // 帳戶一律從畫面新增；只有「已有交易、股利紀錄」與「另一個使用者」用 admin 準備，因為目前沒有畫面可以做。
+// 換匯點差實際存了多少（外幣交割時畫面上看不到）也用 admin 讀資料庫確認（T61～T64）。
 //
 // 畫面的約定（文字照原型與 issue〈規則或規格〉）：
 // - 設定頁清單的一列是一個連結或按鈕，包含名稱、標籤與第二行說明
@@ -292,9 +294,8 @@ async function expectFields(page: Page, values: Record<string, string>) {
   for (const [label, value] of Object.entries(values)) await expect(field(page, label), label).toHaveValue(value)
 }
 
-/** 欄位標示為錯誤，而且下方有錯誤文字；有給 message 時文字要完全相同 */
-async function expectFieldError(target: Locator, message?: string) {
-  await expect(target).toHaveAttribute('aria-invalid', 'true')
+/** 欄位下方、用 aria-describedby 關聯的文字（錯誤或說明） */
+async function textsBelow(target: Locator) {
   const texts = await target.evaluate((el) => {
     const ids = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
     const fieldBottom = el.getBoundingClientRect().bottom
@@ -303,10 +304,32 @@ async function expectFieldError(target: Locator, message?: string) {
       .filter((node) => node !== null && node.getBoundingClientRect().top >= fieldBottom)
       .map((node) => node?.textContent?.trim() ?? '')
   })
-  // 換匯點差下方固定的說明不算錯誤文字
-  const errors = texts.filter((text) => text !== '' && !text.includes(SPREAD_HINT))
+  return texts.filter((text) => text !== '')
+}
+
+/** 欄位標示為錯誤，而且下方只有錯誤文字、沒有說明（Q27）；有給 message 時文字要完全相同 */
+async function expectFieldError(target: Locator, message?: string) {
+  await expect(target).toHaveAttribute('aria-invalid', 'true')
+  const errors = await textsBelow(target)
+  expect(errors.join('\n'), '有錯誤時不顯示說明').not.toContain(SPREAD_HINT)
   if (message) expect(errors, '欄位下方的錯誤文字').toEqual([message])
   else expect(errors, '欄位下方要有錯誤文字').not.toEqual([])
+}
+
+/** 資料庫存的交割幣別和換匯點差 */
+async function expectSavedSpread(
+  { id, admin }: { id: string; admin: SupabaseClient },
+  name: string,
+  expected: { settlement_currency: 'TWD' | 'USD'; fx_spread: number },
+) {
+  const { data, error } = await admin
+    .from('broker_accounts')
+    .select('settlement_currency, fx_spread')
+    .eq('user_id', id)
+    .eq('name', name)
+    .single<{ settlement_currency: string; fx_spread: number }>()
+  if (error) throw new Error(`讀不到帳戶「${name}」：${error.message}`)
+  expect(data, '資料庫存的交割幣別和換匯點差').toEqual(expected)
 }
 
 /** 在新增頁填不能接受的值，按儲存後欄位下方要有錯誤；最後填回可以接受的 1 */
@@ -829,6 +852,122 @@ test.describe('AC5 美股帳戶與換匯點差', () => {
     await expectSelected(choice(page, '外幣交割'), true)
     await expect(field(page, '換匯點差')).toHaveCount(0)
   })
+
+  /** 切成外幣交割，確認換匯點差不見了，再切回台幣交割 */
+  async function switchToForeignAndBack(page: Page) {
+    await choice(page, '外幣交割').click()
+    await expect(field(page, SPREAD)).toHaveCount(0)
+    await choice(page, '台幣交割').click()
+    await expect(field(page, SPREAD)).toBeVisible()
+  }
+
+  for (const where of ['新增頁', '編輯頁'] as const) {
+    test(`AC5 T60 ${where}的換匯點差填負數時只顯示錯誤文字，改正後說明再出現`, async ({ page }) => {
+      if (where === '新增頁') {
+        await openAddPage(page, '美股')
+        await fillFields(page, { 帳戶名稱: '永豐美股' })
+      } else {
+        await addAccount(page, '永豐美股', { market: '美股' })
+        await openAccount(page, '永豐美股')
+      }
+      const spread = field(page, SPREAD)
+      const hint = page.getByText(SPREAD_HINT)
+      await expect(hint).toBeVisible()
+      expect((await textsBelow(spread)).join('\n'), '還沒有錯誤時顯示說明').toContain(SPREAD_HINT)
+
+      await spread.fill('-1')
+      await (where === '新增頁' ? save(page) : finishEdit(page))
+      await expectFieldError(spread, NEGATIVE)
+      await expect(hint, '有錯誤時不顯示說明').toBeHidden()
+
+      await spread.fill('0.05')
+      await expect(spread).not.toHaveAttribute('aria-invalid', 'true')
+      await expect(hint, '改正後說明再出現').toBeVisible()
+      const texts = await textsBelow(spread)
+      expect(texts, '改正後只剩說明').toHaveLength(1)
+      expect(texts[0]).toContain(SPREAD_HINT)
+    })
+  }
+
+  test('AC5 T61 新增頁沒動過換匯點差，切成外幣交割再切回台幣交割，儲存後是 0.03', async ({ page, user }) => {
+    await openAddPage(page, '美股')
+    await fillFields(page, { 帳戶名稱: '永豐美股' })
+    await switchToForeignAndBack(page)
+    await expectFields(page, { [SPREAD]: '0.03' })
+
+    await save(page)
+    await expectSettings(page)
+    await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: 0.03 })
+  })
+
+  test('AC5 T61 編輯存成外幣交割的帳戶，切成台幣交割時換匯點差填 0.03，儲存後是 0.03', async ({ page, user }) => {
+    await addAccount(page, '永豐美股', { market: '美股', choices: ['外幣交割'] })
+    await expectSavedSpread(user, '永豐美股', { settlement_currency: 'USD', fx_spread: 0 })
+
+    await openAccount(page, '永豐美股')
+    await choice(page, '台幣交割').click()
+    await expectFields(page, { [SPREAD]: '0.03' })
+
+    await finishEdit(page)
+    await expectSettings(page)
+    await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: 0.03 })
+  })
+
+  for (const value of ['0.05', '0']) {
+    test(`AC5 T62 新增頁的換匯點差填 ${value}，切成外幣交割再切回台幣交割，仍是 ${value}`, async ({ page, user }) => {
+      await openAddPage(page, '美股')
+      await fillFields(page, { 帳戶名稱: '永豐美股', [SPREAD]: value })
+      await switchToForeignAndBack(page)
+      await expectFields(page, { [SPREAD]: value })
+
+      await save(page)
+      await expectSettings(page)
+      await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: Number(value) })
+    })
+
+    test(`AC5 T62 編輯頁的換匯點差存的是 ${value}，切成外幣交割再切回台幣交割，仍是 ${value}`, async ({ page, user }) => {
+      await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: value } })
+      await openAccount(page, '永豐美股')
+      await switchToForeignAndBack(page)
+      await expectFields(page, { [SPREAD]: value })
+
+      await finishEdit(page)
+      await expectSettings(page)
+      await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: Number(value) })
+    })
+
+    test(`AC5 T62 編輯頁的換匯點差改填 ${value}，切成外幣交割再切回台幣交割，仍是 ${value}`, async ({ page, user }) => {
+      // 存的值和改填的、預設的都不同，才分得出保留的是哪一個
+      await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: '0.08' } })
+      await openAccount(page, '永豐美股')
+      await fillFields(page, { [SPREAD]: value })
+      await switchToForeignAndBack(page)
+      await expectFields(page, { [SPREAD]: value })
+
+      await finishEdit(page)
+      await expectSettings(page)
+      await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: Number(value) })
+    })
+  }
+
+  for (const where of ['新增頁', '編輯頁'] as const) {
+    test(`AC5 T63 ${where}的換匯點差清空後，切成外幣交割再切回台幣交割，顯示 0.03`, async ({ page, user }) => {
+      if (where === '新增頁') {
+        await openAddPage(page, '美股')
+        await fillFields(page, { 帳戶名稱: '永豐美股' })
+      } else {
+        await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: '0.05' } })
+        await openAccount(page, '永豐美股')
+      }
+      await fillFields(page, { [SPREAD]: '' })
+      await switchToForeignAndBack(page)
+      await expectFields(page, { [SPREAD]: '0.03' })
+
+      await (where === '新增頁' ? save(page) : finishEdit(page))
+      await expectSettings(page)
+      await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: 0.03 })
+    })
+  }
 })
 
 test.describe('AC6 帳戶名稱', () => {
@@ -1245,7 +1384,7 @@ test.describe('AC8 設定頁的券商帳戶卡', () => {
 })
 
 // page 是先打開編輯頁的裝置（手機），other 是之後才改資料的裝置（電腦）
-// T50～T52、T57：手機沒有重新讀取就儲存（Q23、Q24）；T54～T56、T58、T59：手機切走再切回來，重新讀取後的畫面（Q25）
+// T50～T52、T57：手機沒有重新讀取就儲存（Q23、Q24）；T54～T56、T58、T59、T64：手機切走再切回來，重新讀取後的畫面（Q25、Q28）
 test.describe('AC9 編輯時只儲存有改過的欄位', () => {
   test.beforeEach(async ({ page, devUrl, user: _user }) => {
     await openSettings(page, devUrl)
@@ -1463,5 +1602,22 @@ test.describe('AC9 編輯時只儲存有改過的欄位', () => {
     await leaveAndReturn(page)
     await expectSelected(choice(page, '台幣交割'), true)
     await expectFields(page, { [SPREAD]: '0.05' })
+  })
+
+  test('AC9 T64 編輯美股帳戶時沒動過交割幣別和換匯點差，別的分頁改成外幣交割，切回來後切成台幣交割，換匯點差填 0.03', async ({ page, devUrl, user }) => {
+    await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: '0.05' } })
+    await openAccount(page, '永豐美股')
+    const other = await openOtherTab(page, devUrl)
+
+    await editAccount(other, '永豐美股', { choices: ['外幣交割'] })
+    await leaveAndReturn(page)
+    await expectSelected(choice(page, '外幣交割'), true)
+    await expect(field(page, SPREAD)).toHaveCount(0)
+
+    await choice(page, '台幣交割').click()
+    await expectFields(page, { [SPREAD]: '0.03' })
+    await finishEdit(page)
+    await expectSettings(page)
+    await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: 0.03 })
   })
 })
