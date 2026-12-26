@@ -16,13 +16,16 @@ type NameFormProps = {
   onSubmit: (values: z.infer<typeof schema>) => Promise<void>
   showErrorInForm?: boolean
   onCancel?: () => void
+  title?: string
+  hint?: string
+  submitPlacement?: 'bottom' | 'header'
 }
 
-function NameForm(props: NameFormProps) {
+function NameForm({ hint, ...props }: NameFormProps) {
   const form = useZodForm(schema, { name: '' })
   return (
     <Form form={form} submitLabel="儲存" {...props}>
-      <TextField name="name" label="名稱" required />
+      <TextField name="name" label="名稱" required hint={hint} />
     </Form>
   )
 }
@@ -51,6 +54,26 @@ describe('共用表單', () => {
     // 設計規範：欄位錯誤只有文字，不加圖示
     expect(screen.getByText('請輸入名稱').querySelector('svg')).toBeNull()
     await vi.waitFor(() => expect(field).toHaveFocus())
+  })
+
+  it('有說明的欄位：有錯誤時只顯示並關聯錯誤，錯誤消失後說明再出現', async () => {
+    const user = userEvent.setup()
+    renderForm(() => Promise.resolve(), { hint: '最多 20 字' })
+    const field = screen.getByRole('textbox', { name: /名稱/ })
+    const expectOnly = (shown: string, hidden: string) => {
+      expect(screen.queryByText(hidden)).not.toBeInTheDocument()
+      expect(field).toHaveAttribute('aria-describedby', screen.getByText(shown).id)
+    }
+    expectOnly('最多 20 字', '請輸入名稱')
+
+    await user.click(field)
+    await user.tab()
+    await screen.findByText('請輸入名稱')
+    expectOnly('請輸入名稱', '最多 20 字')
+
+    await user.type(field, '台')
+    await screen.findByText('最多 20 字')
+    expectOnly('最多 20 字', '請輸入名稱')
   })
 
   it('在欄位按 Enter 會送出，送出中再按不會重複送出', async () => {
@@ -85,6 +108,32 @@ describe('共用表單', () => {
 
     expect(await screen.findByText('無法儲存')).toBeInTheDocument()
     expect(field).toHaveValue('台積電')
+  })
+})
+
+describe('獨立一頁的表單', () => {
+  it('送出放在標題列時下面沒有按鈕，送出中顯示「儲存中…」、焦點留在原處', async () => {
+    const user = userEvent.setup()
+    let finish = () => {}
+    renderForm(() => new Promise<void>((resolve) => (finish = resolve)), { title: '券商帳戶', submitPlacement: 'header' })
+    expect(screen.getByRole('heading', { level: 1, name: '券商帳戶' })).toBeInTheDocument()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+
+    await user.type(screen.getByRole('textbox', { name: /名稱/ }), '台積電{Enter}')
+    const submit = await screen.findByRole('button', { name: '儲存中…' })
+    expect(submit).toHaveFocus()
+    expect(submit).toHaveAttribute('aria-disabled', 'true')
+    finish()
+    expect(await screen.findByRole('button', { name: '儲存' })).toBeInTheDocument()
+  })
+
+  it('有標題時「取消」在欄位前面、送出在最後', () => {
+    renderForm(() => Promise.resolve(), { title: '新增券商帳戶', onCancel: vi.fn() })
+    const [cancel, submit] = screen.getAllByRole('button')
+    const field = screen.getByRole('textbox', { name: /名稱/ })
+    expect(cancel).toHaveAccessibleName('取消')
+    expect(submit).toHaveAccessibleName('儲存')
+    expect(cancel?.compareDocumentPosition(field)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
   })
 })
 

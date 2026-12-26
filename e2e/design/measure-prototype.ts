@@ -141,6 +141,40 @@ async function measureActionSheet(recorder: Recorder, page: Page) {
   await look('動作選單／刪除列標題', 'text', sheet.locator('.act-r.del b'))
 }
 
+/** 券商帳戶的新增、編輯頁：標題列、分段切換、開關 */
+async function measureAccountForm({ look, gap }: Recorder, page: Page) {
+  const scr = page.locator('#scr')
+  const [title, segments, toggle] = [scr.locator('.hd h2'), scr.locator('.seg').first(), scr.locator('.sw2')]
+  await page.locator('#map [data-id="1.4"]').click()
+  // 點故事卡會捲到標示的卡片，捲回最上面再量標題的位置
+  await scr.evaluate((element) => element.scrollTo(0, 0))
+  await gap('頁面標題：內容上緣到標題', [scr, 'top'], [title, 'top'])
+  await look('刪除文字按鈕', 'control', scr.locator('.btn.dtxt'))
+  await scr.locator('[data-act=newacc]').click()
+  await look('分段切換', 'box', segments)
+  await look('分段切換／選取', 'control', segments.locator('button.on'))
+  await look('分段切換／未選', 'control', segments.locator('button:not(.on)'))
+  await gap('分段切換：標籤到底塊', [scr.locator('.lb').first(), 'bottom'], [segments, 'top'])
+  await gap('分段切換：左緣到選取塊', [segments, 'left'], [segments.locator('button.on'), 'left'])
+  await look('開關列', 'box', scr.locator('.tog'))
+  await look('開關列／標籤', 'control', scr.locator('.tog span'))
+  await look('開關（關）', 'box', toggle)
+  await look('開關（關）／圓點', 'box', toggle, '::after')
+  await gap('開關列：左緣到標籤', [scr.locator('.tog'), 'left'], [scr.locator('.tog span'), 'left'])
+  await gap('開關列：開關到右緣', [toggle, 'right'], [scr.locator('.tog'), 'right'])
+  await toggle.click()
+  await look('開關（開）', 'box', toggle)
+  await scr.locator('[data-act=dcancel]').click()
+
+  await scr.locator('[data-act=editacc]').first().click()
+  const done = scr.locator('.hd .ib')
+  await look('下一層標題', 'text', title)
+  await look('下一層標題列／圖示', 'icon', done.locator('svg'))
+  await gap('下一層標題列：內容上緣到標題', [scr, 'top'], [title, 'top'])
+  await gap('下一層標題列：左緣到圖示', [scr.locator('.hd'), 'left'], [done.locator('svg'), 'left'])
+  await gap('下一層標題列：標題到下一個元件', [title, 'bottom'], [scr.locator('.fld').first(), 'top'])
+}
+
 async function measure(browser: Browser, theme: Theme) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1000 }, reducedMotion: 'reduce' })
   await page.goto(pathToFileURL(resolve(htmlPath ?? '')).href, { waitUntil: 'domcontentloaded' })
@@ -158,6 +192,8 @@ async function measure(browser: Browser, theme: Theme) {
   await measureStates(recorder, page)
   await measureSelect(recorder, page)
   await measureActionSheet(recorder, page)
+  // 最後量：切到別張故事卡會關掉動作選單
+  await measureAccountForm(recorder, page)
   await page.close()
   return recorder.measured
 }

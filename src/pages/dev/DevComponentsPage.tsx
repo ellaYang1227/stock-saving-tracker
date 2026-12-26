@@ -5,7 +5,9 @@ import type { Path } from 'react-hook-form'
 import { z } from 'zod'
 import { Form } from '@/components/form/Form'
 import { fieldControlClass } from '@/components/form/fieldStyles'
+import { SegmentedField } from '@/components/form/SegmentedField'
 import { SelectField } from '@/components/form/SelectField'
+import { SwitchField } from '@/components/form/SwitchField'
 import { TextField } from '@/components/form/TextField'
 import { useZodForm } from '@/components/form/useZodForm'
 import { ActionSheet } from '@/components/sheet/ActionSheet'
@@ -17,6 +19,7 @@ import { Button, TextButton } from '@/components/ui/Button'
 import { Card } from '@/components/ui/Card'
 import { ChevronRightIcon } from '@/components/ui/Icons'
 import { PageTitle } from '@/components/ui/PageTitle'
+import { SegmentedControl } from '@/components/ui/SegmentedControl'
 import { throwFormError, type ConstraintMap } from '@/lib/dbErrors'
 
 const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms))
@@ -27,11 +30,12 @@ export default function DevComponentsPage() {
     <>
       <title>共用元件範例｜存股小帳本</title>
       <PageTitle>共用元件範例</PageTitle>
-      <p className="mt-1 text-[13px] text-mute">只在本機開發時開得到，不進正式站。</p>
+      <p className="text-[13px] text-mute">只在本機開發時開得到，不進正式站。</p>
       <ButtonsDemo />
       <Section title="卡片">
         <Card className="p-4">卡片內容</Card>
       </Section>
+      <SegmentedDemo />
       <FormDemo />
       <DataStateDemo />
       <ToastDemo />
@@ -91,8 +95,26 @@ function ButtonsDemo() {
         <Button variant="danger">刪除</Button>
         <Button busy>儲存</Button>
         <Button size="sm">小按鈕</Button>
+        <Button variant="danger-text">刪除（純文字）</Button>
       </div>
       <TextButton className="mt-2">純文字按鈕</TextButton>
+    </Section>
+  )
+}
+
+function SegmentedDemo() {
+  const [value, setValue] = useState<'buy' | 'sell'>('buy')
+  return (
+    <Section title="分段切換">
+      <SegmentedControl
+        label="買賣"
+        value={value}
+        onChange={setValue}
+        options={[
+          { value: 'buy', label: '買進' },
+          { value: 'sell', label: '賣出' },
+        ]}
+      />
     </Section>
   )
 }
@@ -107,6 +129,9 @@ const demoSchema = z.object({
     .pipe(z.number('請輸入數字').gt(0, '折數要大於 0').max(10, '折數最多 10 折')),
   note: z.string().max(10, '備註最多 10 字'),
   kind: z.enum(['tw', 'us']),
+  rebate: z.enum(['instant', 'monthly']),
+  isDefault: z.boolean(),
+  isLockedDefault: z.boolean(),
 })
 
 type SubmitResult = 'ok' | 'network' | 'field' | 'unmapped'
@@ -141,7 +166,15 @@ async function simulateSubmit(result: SubmitResult) {
 function FormDemo() {
   const { show } = useToast()
   const [result, setResult] = useState<SubmitResult>('ok')
-  const form = useZodForm(demoSchema, { name: '', fee: '', note: '', kind: 'tw' })
+  const form = useZodForm(demoSchema, {
+    name: '',
+    fee: '',
+    note: '',
+    kind: 'tw',
+    rebate: 'instant',
+    isDefault: false,
+    isLockedDefault: true,
+  })
 
   const handleSubmit = async () => {
     await simulateSubmit(result)
@@ -158,7 +191,7 @@ function FormDemo() {
       />
       <Form form={form} onSubmit={handleSubmit} submitLabel="儲存">
         <TextField name="name" label="帳戶名稱" required autoComplete="off" />
-        <TextField name="fee" label="手續費折數" required inputMode="decimal" />
+        <TextField name="fee" label="手續費折數" required inputMode="decimal" hint="6 代表六折" />
         <TextField name="note" label="備註（sm 欄位）" size="sm" />
         <SelectField
           name="kind"
@@ -169,7 +202,22 @@ function FormDemo() {
             { value: 'us', label: '美股' },
           ]}
         />
-        <Button variant="secondary" className="w-full" onClick={() => form.reset()}>
+        <SegmentedField
+          name="rebate"
+          label="折扣方式"
+          options={[
+            { value: 'instant', label: '當下扣' },
+            { value: 'monthly', label: '月底退' },
+          ]}
+        />
+        <SwitchField name="isDefault" label="設為預設帳戶" />
+        <SwitchField
+          name="isLockedDefault"
+          label="不能關的開關"
+          lockedOn
+          hint="要更換預設帳戶，請到另一個帳戶開啟"
+        />
+        <Button variant="secondary" className="mt-3 w-full" onClick={() => form.reset()}>
           取消
         </Button>
       </Form>
@@ -318,7 +366,7 @@ function ToastDemo() {
         to="/dev/components/detail"
         className="mt-3 flex min-h-11 items-center justify-between rounded-xl border border-line px-3"
       >
-        進到下一層（錯誤提示卡會關閉）
+        進到下一層：獨立一頁的表單（錯誤提示卡會關閉）
         <ChevronRightIcon className="size-4 text-mute" />
       </Link>
     </Section>

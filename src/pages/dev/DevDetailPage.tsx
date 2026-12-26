@@ -1,14 +1,28 @@
-import { useNavigate } from 'react-router'
-import { TextButton } from '@/components/ui/Button'
+import { z } from 'zod'
+import { Form } from '@/components/form/Form'
+import { TextField } from '@/components/form/TextField'
+import { useZodForm } from '@/components/form/useZodForm'
+import { useToast } from '@/components/toast/useToast'
+import { useGoBack } from '@/lib/useGoBack'
 
-/** 範例的下一層頁面：測試進入下一層、返回時錯誤提示卡會關閉 */
+const schema = z.object({ name: z.string().trim().min(1, '請輸入帳戶名稱') })
+
+/** 範例的下一層頁面：標題列左上是送出的獨立一頁表單；進入這頁、返回時錯誤提示卡會關閉 */
 export default function DevDetailPage() {
-  const navigate = useNavigate()
+  const goBack = useGoBack('/dev/components')
+  const { show } = useToast()
+  const form = useZodForm(schema, { name: '國泰證券' })
+
+  const handleSubmit = async () => {
+    await new Promise((resolve) => window.setTimeout(resolve, 2000))
+    goBack()
+    show({ kind: 'ok', title: '已儲存' })
+  }
+
   return (
-    <>
-      <TextButton onClick={() => void navigate(-1)}>‹ 返回</TextButton>
-      <h1 className="mt-2 text-xl font-bold">範例下一層</h1>
-      <p className="mt-2 text-mute">進到這頁時，錯誤與「登入沒有完成」提示卡應該已經關閉。</p>
-    </>
+    <Form form={form} onSubmit={handleSubmit} submitLabel="完成" title="範例下一層" submitPlacement="header">
+      <TextField name="name" label="帳戶名稱" required autoComplete="off" />
+      <p className="text-mute">進到這頁時，錯誤與「登入沒有完成」提示卡應該已經關閉。</p>
+    </Form>
   )
 }

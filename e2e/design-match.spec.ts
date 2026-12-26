@@ -18,7 +18,7 @@ import { test } from './devServer.ts'
 // 框線、顏色、陰影不同就失敗。基準 design/prototype.json 是從原型量出來的，不手動改。
 // 新的共用元件：design/measure-prototype.ts 和這裡都要加，再重跑腳本新增基準；只加一邊會失敗。
 // 沒有自動比對、要看「原型／App」並排圖的：圖示的圖形與線條粗細、下拉選單的箭頭、sm 欄位（原型只有文字說明）、
-// 骨架的排列、送出中的按鈕、頁面標題的位置
+// 骨架的排列、送出中的按鈕、欄位下方的說明（原型沒有）
 test.describe.configure({ timeout: 90_000 })
 test.use({ launchOptions: { args: BROWSER_ARGS }, contextOptions: { reducedMotion: 'reduce' } })
 
@@ -38,9 +38,12 @@ const section = (page: Page, title: string) =>
   page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) })
 const button = (parent: Locator, name: string) => parent.getByRole('button', { name, exact: true })
 
-async function measureButtons({ look }: Recorder, page: Page) {
+async function measureButtons({ look, gap }: Recorder, page: Page) {
   const buttons = section(page, '按鈕')
-  await look('頁面標題', 'text', page.getByRole('heading', { level: 1 }))
+  const title = page.getByRole('heading', { level: 1 })
+  await look('頁面標題', 'text', title)
+  await gap('頁面標題：內容上緣到標題', [page.getByRole('main'), 'top'], [title, 'top'])
+  await look('刪除文字按鈕', 'control', button(buttons, '刪除（純文字）'))
   await look('主要按鈕', 'control', button(buttons, '主要'))
   await look('次要按鈕', 'control', button(buttons, '次要'))
   await look('刪除按鈕', 'control', button(buttons, '刪除'))
@@ -65,6 +68,40 @@ async function measureFields({ look, gap }: Recorder, page: Page) {
   await look('輸入框（錯誤）', 'control', name)
   await look('錯誤文字', 'text', error)
   await gap('輸入框到錯誤文字', [name, 'bottom'], [error, 'top'])
+}
+
+async function measureSegments({ look, gap }: Recorder, page: Page) {
+  const group = section(page, '分段切換').getByRole('group', { name: '買賣' })
+  const [selected, track] = [button(group, '買進'), button(group, '買進').locator('..')]
+  await look('分段切換', 'box', track)
+  await look('分段切換／選取', 'control', selected)
+  await look('分段切換／未選', 'control', button(group, '賣出'))
+  await gap('分段切換：標籤到底塊', [group.getByText('買賣'), 'bottom'], [track, 'top'])
+  await gap('分段切換：左緣到選取塊', [track, 'left'], [selected, 'left'])
+}
+
+async function measureSwitch({ look, gap }: Recorder, page: Page) {
+  const toggle = section(page, '表單').getByRole('switch', { name: '設為預設帳戶' })
+  const [row, label] = [toggle.locator('..'), toggle.locator('..').getByText('設為預設帳戶')]
+  await look('開關列', 'box', row)
+  await look('開關列／標籤', 'control', label)
+  await look('開關（關）', 'box', toggle)
+  await look('開關（關）／圓點', 'box', toggle, '::after')
+  await gap('開關列：左緣到標籤', [row, 'left'], [label, 'left'])
+  await gap('開關列：開關到右緣', [toggle, 'right'], [row, 'right'])
+  await toggle.click()
+  await look('開關（開）', 'box', toggle)
+}
+
+/** 下一層頁面（獨立一頁的表單）的標題列 */
+async function measureSubpage({ look, gap }: Recorder, page: Page, devUrl: string) {
+  await page.goto(new URL('/dev/components/detail', devUrl).href)
+  const [title, done] = [page.getByRole('heading', { level: 1 }), button(page.locator('form'), '完成')]
+  await look('下一層標題', 'text', title)
+  await look('下一層標題列／圖示', 'icon', done.locator('svg'))
+  await gap('下一層標題列：內容上緣到標題', [page.getByRole('main'), 'top'], [title, 'top'])
+  await gap('下一層標題列：左緣到圖示', [page.locator('form'), 'left'], [done.locator('svg'), 'left'])
+  await gap('下一層標題列：標題到下一個元件', [title, 'bottom'], [page.locator('fieldset'), 'top'])
 }
 
 async function measureStates(recorder: Recorder, page: Page) {
@@ -208,11 +245,14 @@ for (const theme of ['light', 'dark'] satisfies Theme[]) {
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('共用元件範例', { timeout: 30_000 })
     const recorder = createRecorder()
     await measureButtons(recorder, page)
+    await measureSegments(recorder, page)
     await measureFields(recorder, page)
+    await measureSwitch(recorder, page)
     await measureStates(recorder, page)
     await measureToasts(recorder, page)
     await measureConfirm(recorder, page)
     await measureActionSheet(recorder, page)
+    await measureSubpage(recorder, page, devUrl)
     await measureTabs(recorder, page, devUrl)
 
     const file = await readFile(new URL('design/prototype.json', import.meta.url), 'utf8')

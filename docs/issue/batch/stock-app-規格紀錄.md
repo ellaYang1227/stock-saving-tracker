@@ -173,5 +173,19 @@
 - 頁面標題的上下位置還和原型差約 4px，等 US-1.4 做標題列時一起對齊（Ella）。
 - 內文行高維持 1.5：原型的手機畫面是 1.55、設計規範頁是 1.5，App 照設計規範頁；動作選單的列高因此是 70.5px（原型 71.9px）（ui-rules.md〈字級〉，Ella）。
 - US-1.4 的驗收測試 T1～T42 與 15 個細節都照建議：第一個台股帳戶自動設為預設、沒有帳戶的市場不顯示標題、取消不詢問、台股費用只收整數、錯誤與提示文字等，內容見 https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q8～Q18（Ella）。
+- 欄位提示文字改用次要文字色 `--mute`，所有輸入框一致，取代原型的瀏覽器預設灰（深色對比 3.93，不到 4.5）（ui-rules.md〈表單〉、https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q19，Ella）。
+- 目前的預設帳戶不能直接關掉預設，編輯頁的開關下方加說明「要更換預設帳戶，請到另一個帳戶開啟」，原型沒有這行（ui-rules.md〈表單〉、https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q20，Ella）。
+- 預設帳戶不提供刪除按鈕，也不另外說明原因；把另一個帳戶設為預設後，原本的帳戶才可以刪。取代同一天「刪掉預設後由台股清單最前面的接手」的畫面行為，資料庫保留接手的規則當防護（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q21，Ella）。
+- 美股也有預設帳戶：台股、美股各最多一個，彼此獨立，開關、「預設」標籤、更換說明沿用台股樣式（原型沒有畫）；美股預設帳戶只剩一個時仍可刪除，台股維持不能刪。原因是新增交易會自動帶入預設帳戶，美股有兩個以上帳戶時也需要。取代「預設帳戶只有台股有」；資料庫的接手規則改成同市場最早新增的接手（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q22，Ella）。
+- 編輯券商帳戶時只儲存有改過的欄位，避免蓋掉別的裝置剛改的設定；沒改任何欄位按「完成」時，看得到的行為不變（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q23，Ella）。
+- 編輯美股帳戶時，交割幣別和換匯點差當成一組，改了其中一個就兩個一起存，以最後儲存的為準（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q24，Ella）。
+- 編輯券商帳戶的頁面開著時，別台裝置改了同一個帳戶，App 重新讀取資料後，還沒動過的欄位跟著更新、改過的保留；交割幣別和換匯點差是一組，動過其中一個就兩個都保留。補充 Q23，仍然只儲存改過的欄位（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q25，Ella，2026-12-25）。
 - 手動做時，寫程式和測試也由不同的 agent 做；手動開 PR、貼審查結果、重新送審維持先給 Ella 看（CLAUDE.md〈流程〉；寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/43）（Ella）。
 - 每則審查留言都固定顯示「風險等級說明」，沒有內容的修正類型照舊不列（寫回 toolkit：https://github.com/ellaYang1227/ellayang-claude-toolkit/issues/44）（Ella）。
+- 編輯券商帳戶時，欄位改回原本的值算「沒動過」，會跟著別台裝置更新。例外是儲存時斷線（顯示「無法儲存」，不確定有沒有存進去）：保留畫面上的值，下次按「完成」一起存，別台裝置也改了同一欄時以這一頁的值為準。打開「設為預設帳戶」後儲存時斷線，重新讀取後：其實有存進去時，開關是「開」、不能關掉（斷線後在畫面上關掉了也會變回「開」）；其實沒存進去時，和其他欄位一樣保留畫面上的值，「開」的再按一次「完成」就會存，自己關掉的維持「關」。補充 Q25（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q26，Ella，2026-12-25）。
+- 補上 Q26 漏寫的一點：打開「設為預設帳戶」後儲存時斷線、其實有存進去時，重新讀取成功前關掉開關並按「完成」，會留在編輯頁、顯示「無法儲存」，開關變回「開」；同時改的其他欄位照常儲存（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q26，Ella，2026-12-25）。
+
+2026-12-26
+
+- 欄位有驗證錯誤時，下方只顯示錯誤文字，不顯示說明文字；錯誤消失後說明再出現。所有有說明的共用欄位都一樣（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q27，Ella）。
+- 美股帳戶從外幣交割切成台幣交割時，換匯點差填 0.03，和新增帳戶的預設值相同，新增頁、編輯頁都一樣；使用者已填寫的值保留（填的或存的是 0 也算，清空不算）。外幣交割存的 0 是系統存的，不算使用者填的；外幣交割儲存時點差仍然存 0（https://github.com/ellaYang1227/stock-saving-tracker/issues/67〈已確認〉Q28，Ella）。

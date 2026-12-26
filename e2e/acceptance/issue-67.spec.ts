@@ -1,4 +1,5 @@
 import { expect, type Locator, type Page } from '@playwright/test'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { test as base } from '../localSupabase.ts'
 
 // https://github.com/ellaYang1227/stock-saving-tracker/issues/67
@@ -6,6 +7,7 @@ import { test as base } from '../localSupabase.ts'
 //
 // 連本機 Supabase，每個測試用自己的測試使用者（user），結束後自動清掉。
 // 帳戶一律從畫面新增；只有「已有交易、股利紀錄」與「另一個使用者」用 admin 準備，因為目前沒有畫面可以做。
+// 換匯點差實際存了多少（外幣交割時畫面上看不到）也用 admin 讀資料庫確認（T61～T64）。
 //
 // 畫面的約定（文字照原型與 issue〈規則或規格〉）：
 // - 設定頁清單的一列是一個連結或按鈕，包含名稱、標籤與第二行說明
@@ -18,6 +20,7 @@ import { test as base } from '../localSupabase.ts'
 // - AC3「新增交易時自動帶入手續費，也可手動修改」：同上
 // - AC4「修改費率只影響之後的交易，不改寫舊紀錄」：等 US-2.1，這裡只確認卡片最下面的說明文字
 // - AC5「記錄換匯、美股交易換算時使用點差」：在 US-10.3、US-2.1
+// 「刪除預設帳戶後由同市場最早新增的接手」平常在畫面上走不到（還有其他同市場帳戶時，預設帳戶不顯示刪除，Q21、Q22），由 supabase/tests/ 驗證
 
 type Market = '台股' | '美股'
 type RecordKind = '交易' | '股利'
@@ -37,6 +40,7 @@ const US_DEFAULTS = { '手續費率（%）': '0.25', '最低手續費（美元�
 const EMPTY_TITLE = '還沒有券商帳戶'
 const USED_NOTE = '這個帳戶已有交易或股利紀錄，無法刪除。'
 const CARD_NOTE = '修改費率只影響之後的交易，不會改寫舊紀錄。'
+const DEFAULT_HINT = '要更換預設帳戶，請到另一個帳戶開啟'
 // 錯誤文字（Ella，2026-12-25）；小數位數太多、清空時的文字沒有定，只檢查有錯誤
 const DUPLICATE_NAME = '已經有同名的帳戶'
 const NEGATIVE = '不能小於 0'
@@ -197,6 +201,58 @@ async function openAccount(page: Page, name: string) {
   await expect(field(page, '帳戶名稱')).toHaveValue(name)
 }
 
+/** 同一個使用者的另一個分頁，停在設定頁；登入狀態存在 localStorage，兩個分頁共用 */
+async function openOtherTab(page: Page, devUrl: string) {
+  const other = await page.context().newPage()
+  await openSettings(other, devUrl)
+  return other
+}
+
+/** 從設定頁打開帳戶，改完儲存，回到設定頁；先選選項再填欄位，因為換匯點差要台幣交割才會出現 */
+async function editAccount(
+  page: Page,
+  name: string,
+  { choices = [], fields = {} }: { choices?: string[]; fields?: Record<string, string> },
+) {
+  await openAccount(page, name)
+  for (const option of choices) await choice(page, option).click()
+  await fillFields(page, fields)
+  await finishEdit(page)
+  await expectSettings(page)
+}
+
+/**
+ * 切到別的 App 再切回來，等 App 重新讀取帳戶。
+ * Playwright 的分頁一直算在前景，換分頁不會有事件，所以照瀏覽器的順序送出：先變成看不到，再變回看得到
+ */
+async function leaveAndReturn(page: Page) {
+  const reading = page.waitForRequest(
+    (request) => request.method() === 'GET' && request.url().includes('/rest/v1/broker_accounts'),
+  )
+  await page.evaluate(() => {
+    const notify = () => document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' })
+    window.dispatchEvent(new Event('blur'))
+    notify()
+    // 拿掉上面的設定，恢復瀏覽器原本的值（visible）
+    Reflect.deleteProperty(document, 'visibilityState')
+    notify()
+    window.dispatchEvent(new Event('focus'))
+  })
+  const response = await (await reading).response()
+  expect(response?.ok(), '切回來後重新讀取帳戶').toBe(true)
+}
+
+/** 從設定頁打開帳戶，設為預設並儲存，回到設定頁 */
+async function makeDefault(page: Page, name: string) {
+  await openAccount(page, name)
+  await expectSelected(defaultSwitch(page), false)
+  await defaultSwitch(page).click()
+  await finishEdit(page)
+  await expectSettings(page)
+  await expect(row(page, name)).toContainText('預設')
+}
+
 /** 從設定頁打開帳戶並刪除，回到設定頁 */
 async function deleteAccount(page: Page, name: string) {
   await openAccount(page, name)
@@ -238,9 +294,8 @@ async function expectFields(page: Page, values: Record<string, string>) {
   for (const [label, value] of Object.entries(values)) await expect(field(page, label), label).toHaveValue(value)
 }
 
-/** 欄位標示為錯誤，而且下方有錯誤文字；有給 message 時文字要完全相同 */
-async function expectFieldError(target: Locator, message?: string) {
-  await expect(target).toHaveAttribute('aria-invalid', 'true')
+/** 欄位下方、用 aria-describedby 關聯的文字（錯誤或說明） */
+async function textsBelow(target: Locator) {
   const texts = await target.evaluate((el) => {
     const ids = (el.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean)
     const fieldBottom = el.getBoundingClientRect().bottom
@@ -249,10 +304,32 @@ async function expectFieldError(target: Locator, message?: string) {
       .filter((node) => node !== null && node.getBoundingClientRect().top >= fieldBottom)
       .map((node) => node?.textContent?.trim() ?? '')
   })
-  // 換匯點差下方固定的說明不算錯誤文字
-  const errors = texts.filter((text) => text !== '' && !text.includes(SPREAD_HINT))
+  return texts.filter((text) => text !== '')
+}
+
+/** 欄位標示為錯誤，而且下方只有錯誤文字、沒有說明（Q27）；有給 message 時文字要完全相同 */
+async function expectFieldError(target: Locator, message?: string) {
+  await expect(target).toHaveAttribute('aria-invalid', 'true')
+  const errors = await textsBelow(target)
+  expect(errors.join('\n'), '有錯誤時不顯示說明').not.toContain(SPREAD_HINT)
   if (message) expect(errors, '欄位下方的錯誤文字').toEqual([message])
   else expect(errors, '欄位下方要有錯誤文字').not.toEqual([])
+}
+
+/** 資料庫存的交割幣別和換匯點差 */
+async function expectSavedSpread(
+  { id, admin }: { id: string; admin: SupabaseClient },
+  name: string,
+  expected: { settlement_currency: 'TWD' | 'USD'; fx_spread: number },
+) {
+  const { data, error } = await admin
+    .from('broker_accounts')
+    .select('settlement_currency, fx_spread')
+    .eq('user_id', id)
+    .eq('name', name)
+    .single<{ settlement_currency: string; fx_spread: number }>()
+  if (error) throw new Error(`讀不到帳戶「${name}」：${error.message}`)
+  expect(data, '資料庫存的交割幣別和換匯點差').toEqual(expected)
 }
 
 /** 在新增頁填不能接受的值，按儲存後欄位下方要有錯誤；最後填回可以接受的 1 */
@@ -520,18 +597,42 @@ test.describe('AC3 預設帳戶', () => {
     })
   })
 
-  test('AC3 T13 刪掉預設帳戶後，由台股清單最前面（最早新增）的接手', async ({ page }) => {
-    // 美股比較早新增，也不會接手
-    await addAccount(page, '永豐美股', { market: '美股' })
+  test('AC3 T13 目前的預設帳戶不顯示刪除，改設另一個帳戶為預設後才可以刪除', async ({ page }) => {
     await addAccount(page, '富邦證券')
-    await addAccount(page, '國泰證券', { isDefault: true })
-    await addAccount(page, '元大證券')
-    await deleteAccount(page, '國泰證券')
-
-    await page.reload()
+    await addAccount(page, '國泰證券')
     await expect(row(page, '富邦證券')).toContainText('預設')
-    await expect(row(page, '元大證券')).not.toContainText('預設')
-    await expect(row(page, '永豐美股')).not.toContainText('預設')
+
+    await test.step('預設帳戶不顯示刪除，也沒有另外的說明', async () => {
+      await openAccount(page, '富邦證券')
+      await expectCannotDelete(page, '富邦證券')
+      await expectSelected(defaultSwitch(page), true)
+      await expect(page.getByText(/刪除/), '沒有任何和刪除有關的說明').toHaveCount(0)
+      await finishEdit(page)
+      await expectSettings(page)
+    })
+
+    await test.step('把另一個帳戶設為預設', async () => {
+      await openAccount(page, '國泰證券')
+      await expect(action(page, '刪除這個帳戶'), '還不是預設時可以刪除').toBeVisible()
+      await defaultSwitch(page).click()
+      await finishEdit(page)
+      await expectSettings(page)
+      await expect(row(page, '國泰證券')).toContainText('預設')
+    })
+
+    await test.step('新的預設帳戶不顯示刪除', async () => {
+      await openAccount(page, '國泰證券')
+      await expectCannotDelete(page, '國泰證券')
+      await finishEdit(page)
+      await expectSettings(page)
+    })
+
+    await test.step('原本的預設帳戶可以刪除，預設不變', async () => {
+      await deleteAccount(page, '富邦證券')
+      await page.reload()
+      await expect(row(page, '國泰證券')).toContainText('預設')
+      await expect(row(page, '富邦證券')).toHaveCount(0)
+    })
   })
 
   test('AC3 T33 第一個台股帳戶沒開「設為預設帳戶」，儲存後也自動成為預設', async ({ page }) => {
@@ -542,8 +643,105 @@ test.describe('AC3 預設帳戶', () => {
     await page.reload()
     await expect(row(page, '元大證券')).toContainText('預設')
     await expect(row(page, '國泰證券'), '第二個不會自動成為預設').not.toContainText('預設')
-    await expect(row(page, '永豐美股'), '美股沒有預設').not.toContainText('預設')
+    await expect(row(page, '永豐美股'), '美股的預設不受台股影響').toContainText('預設')
   })
+
+  test('AC3 T43 第一個美股帳戶沒開「設為預設帳戶」，儲存後也自動成為預設', async ({ page }) => {
+    await addAccount(page, '元大證券')
+    await addAccount(page, '永豐美股', { market: '美股' })
+    await addAccount(page, '國泰美股', { market: '美股' })
+
+    await page.reload()
+    await expect(row(page, '永豐美股')).toContainText('預設')
+    await expect(row(page, '國泰美股'), '第二個不會自動成為預設').not.toContainText('預設')
+    await expect(row(page, '元大證券'), '台股的預設不受美股影響').toContainText('預設')
+  })
+
+  test('AC3 T44 台股、美股各有一個預設，更換其中一個不影響另一個市場', async ({ page }) => {
+    /** 重新整理後，四個帳戶裡只有這兩個是預設 */
+    const expectDefaults = async (tw: string, us: string) => {
+      await page.reload()
+      for (const name of ['元大證券', '國泰證券', '永豐美股', '國泰美股']) {
+        const account = row(page, name)
+        if (name === tw || name === us) await expect(account, name).toContainText('預設')
+        else {
+          await expect(account, name).toBeVisible()
+          await expect(account, name).not.toContainText('預設')
+        }
+      }
+    }
+    await addAccount(page, '元大證券')
+    await addAccount(page, '永豐美股', { market: '美股' })
+    await addAccount(page, '國泰證券')
+
+    await test.step('新增美股帳戶時設為預設', async () => {
+      await addAccount(page, '國泰美股', { market: '美股', isDefault: true })
+      await expectDefaults('元大證券', '國泰美股')
+    })
+    await test.step('編輯美股帳戶時設為預設', async () => {
+      await makeDefault(page, '永豐美股')
+      await expectDefaults('元大證券', '永豐美股')
+    })
+    await test.step('編輯台股帳戶時設為預設', async () => {
+      await makeDefault(page, '國泰證券')
+      await expectDefaults('國泰證券', '永豐美股')
+    })
+  })
+
+  test('AC3 T45 新增頁的台股、美股各有自己的「設為預設帳戶」開關', async ({ page }) => {
+    await openAddPage(page)
+    await defaultSwitch(page).click()
+    await expectSelected(defaultSwitch(page), true)
+
+    await choice(page, '美股').click()
+    await expectSelected(defaultSwitch(page), false)
+    await choice(page, '台股').click()
+    await expectSelected(defaultSwitch(page), true)
+  })
+
+  for (const others of [[], ['國泰美股']]) {
+    const title = others.length === 0 ? '只有一個美股帳戶' : '還有其他美股帳戶'
+    test(`AC3 T46 ${title}時，目前的美股預設帳戶不能直接關掉預設`, async ({ page }) => {
+      await addAccount(page, '永豐美股', { market: '美股' })
+      for (const name of others) await addAccount(page, name, { market: '美股' })
+      await openAccount(page, '永豐美股')
+      await expectSelected(defaultSwitch(page), true)
+      // force：開關可能是停用的，照樣按下去確認沒有作用
+      await defaultSwitch(page).click({ force: true })
+      await expectSelected(defaultSwitch(page), true)
+
+      await finishEdit(page)
+      await expectSettings(page)
+      await page.reload()
+      await expect(row(page, '永豐美股')).toContainText('預設')
+    })
+  }
+
+  for (const market of ['台股', '美股'] as const) {
+    test(`AC3 T47 ${market}的預設帳戶在開關下方說明怎麼更換，新增頁與非預設帳戶不顯示`, async ({ page }) => {
+      const hint = page.getByText(DEFAULT_HINT, { exact: true })
+      await openAddPage(page, market)
+      await expect(defaultSwitch(page)).toBeVisible()
+      await expect(hint).toHaveCount(0)
+      await action(page, '取消').click()
+      await expectSettings(page)
+
+      await addAccount(page, '元大證券', { market })
+      await addAccount(page, '國泰證券', { market })
+      await openAccount(page, '元大證券')
+      await expect(hint).toBeVisible()
+      const switchBox = await defaultSwitch(page).boundingBox()
+      const hintBox = await hint.boundingBox()
+      if (!switchBox || !hintBox) throw new Error('開關或說明沒有顯示')
+      expect(hintBox.y, '說明在開關下方').toBeGreaterThan(switchBox.y)
+      await finishEdit(page)
+      await expectSettings(page)
+
+      await openAccount(page, '國泰證券')
+      await expectSelected(defaultSwitch(page), false)
+      await expect(hint).toHaveCount(0)
+    })
+  }
 
   for (const others of [[], ['國泰證券']]) {
     const title = others.length === 0 ? '只有一個台股帳戶' : '還有其他台股帳戶'
@@ -569,7 +767,7 @@ test.describe('AC5 美股帳戶與換匯點差', () => {
     await openSettings(page, devUrl)
   })
 
-  test('AC5 T14 新增美股帳戶時先帶入預設值，沒有「設為預設帳戶」', async ({ page }) => {
+  test('AC5 T14 新增美股帳戶時先帶入預設值，「設為預設帳戶」在費率欄位下方、是關', async ({ page }) => {
     await openAddPage(page, '美股')
     await expectFields(page, { 帳戶名稱: '', ...US_DEFAULTS })
     const hint = await page.getByText(SPREAD_HINT).boundingBox()
@@ -578,7 +776,13 @@ test.describe('AC5 美股帳戶與換匯點差', () => {
     expect(hint.y, '單位說明在換匯點差下方').toBeGreaterThanOrEqual(spread.y + spread.height)
     await expectSelected(choice(page, '複委託'), true)
     await expectSelected(choice(page, '台幣交割'), true)
-    await expect(defaultSwitch(page), '預設帳戶只有台股有').toHaveCount(0)
+    // 第一個帳戶儲存後會自動成為預設（T43），但新增頁的開關一開始仍是關
+    await expectSelected(defaultSwitch(page), false)
+    const toggle = await defaultSwitch(page).boundingBox()
+    const note = await page.getByText('美股以美元記帳').boundingBox()
+    if (!toggle || !note) throw new Error('「設為預設帳戶」或最下面的說明沒有顯示')
+    expect(toggle.y, '「設為預設帳戶」在換匯點差下方').toBeGreaterThanOrEqual(spread.y + spread.height)
+    expect(note.y, '最下面的說明在「設為預設帳戶」下方').toBeGreaterThan(toggle.y)
     await expect(field(page, '整股折扣（折）'), '美股沒有整股折扣').toHaveCount(0)
   })
 
@@ -633,6 +837,137 @@ test.describe('AC5 美股帳戶與換匯點差', () => {
     }
     await expectNothingSaved(page, devUrl)
   })
+
+  test('AC5 T53 編輯時只把台幣交割改成外幣交割，可以儲存', async ({ page }) => {
+    // 外幣交割的點差當 0：只儲存改過的欄位時，點差也要跟著改
+    await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: '0.05' } })
+    await openAccount(page, '永豐美股')
+    await choice(page, '外幣交割').click()
+    await finishEdit(page)
+    await expectSettings(page)
+
+    await page.reload()
+    await expect(row(page, '永豐美股')).toContainText('外幣交割')
+    await openAccount(page, '永豐美股')
+    await expectSelected(choice(page, '外幣交割'), true)
+    await expect(field(page, '換匯點差')).toHaveCount(0)
+  })
+
+  /** 切成外幣交割，確認換匯點差不見了，再切回台幣交割 */
+  async function switchToForeignAndBack(page: Page) {
+    await choice(page, '外幣交割').click()
+    await expect(field(page, SPREAD)).toHaveCount(0)
+    await choice(page, '台幣交割').click()
+    await expect(field(page, SPREAD)).toBeVisible()
+  }
+
+  for (const where of ['新增頁', '編輯頁'] as const) {
+    test(`AC5 T60 ${where}的換匯點差填負數時只顯示錯誤文字，改正後說明再出現`, async ({ page }) => {
+      if (where === '新增頁') {
+        await openAddPage(page, '美股')
+        await fillFields(page, { 帳戶名稱: '永豐美股' })
+      } else {
+        await addAccount(page, '永豐美股', { market: '美股' })
+        await openAccount(page, '永豐美股')
+      }
+      const spread = field(page, SPREAD)
+      const hint = page.getByText(SPREAD_HINT)
+      await expect(hint).toBeVisible()
+      expect((await textsBelow(spread)).join('\n'), '還沒有錯誤時顯示說明').toContain(SPREAD_HINT)
+
+      await spread.fill('-1')
+      await (where === '新增頁' ? save(page) : finishEdit(page))
+      await expectFieldError(spread, NEGATIVE)
+      await expect(hint, '有錯誤時不顯示說明').toBeHidden()
+
+      await spread.fill('0.05')
+      await expect(spread).not.toHaveAttribute('aria-invalid', 'true')
+      await expect(hint, '改正後說明再出現').toBeVisible()
+      const texts = await textsBelow(spread)
+      expect(texts, '改正後只剩說明').toHaveLength(1)
+      expect(texts[0]).toContain(SPREAD_HINT)
+    })
+  }
+
+  test('AC5 T61 新增頁沒動過換匯點差，切成外幣交割再切回台幣交割，儲存後是 0.03', async ({ page, user }) => {
+    await openAddPage(page, '美股')
+    await fillFields(page, { 帳戶名稱: '永豐美股' })
+    await switchToForeignAndBack(page)
+    await expectFields(page, { [SPREAD]: '0.03' })
+
+    await save(page)
+    await expectSettings(page)
+    await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: 0.03 })
+  })
+
+  test('AC5 T61 編輯存成外幣交割的帳戶，切成台幣交割時換匯點差填 0.03，儲存後是 0.03', async ({ page, user }) => {
+    await addAccount(page, '永豐美股', { market: '美股', choices: ['外幣交割'] })
+    await expectSavedSpread(user, '永豐美股', { settlement_currency: 'USD', fx_spread: 0 })
+
+    await openAccount(page, '永豐美股')
+    await choice(page, '台幣交割').click()
+    await expectFields(page, { [SPREAD]: '0.03' })
+
+    await finishEdit(page)
+    await expectSettings(page)
+    await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: 0.03 })
+  })
+
+  for (const value of ['0.05', '0']) {
+    test(`AC5 T62 新增頁的換匯點差填 ${value}，切成外幣交割再切回台幣交割，仍是 ${value}`, async ({ page, user }) => {
+      await openAddPage(page, '美股')
+      await fillFields(page, { 帳戶名稱: '永豐美股', [SPREAD]: value })
+      await switchToForeignAndBack(page)
+      await expectFields(page, { [SPREAD]: value })
+
+      await save(page)
+      await expectSettings(page)
+      await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: Number(value) })
+    })
+
+    test(`AC5 T62 編輯頁的換匯點差存的是 ${value}，切成外幣交割再切回台幣交割，仍是 ${value}`, async ({ page, user }) => {
+      await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: value } })
+      await openAccount(page, '永豐美股')
+      await switchToForeignAndBack(page)
+      await expectFields(page, { [SPREAD]: value })
+
+      await finishEdit(page)
+      await expectSettings(page)
+      await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: Number(value) })
+    })
+
+    test(`AC5 T62 編輯頁的換匯點差改填 ${value}，切成外幣交割再切回台幣交割，仍是 ${value}`, async ({ page, user }) => {
+      // 存的值和改填的、預設的都不同，才分得出保留的是哪一個
+      await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: '0.08' } })
+      await openAccount(page, '永豐美股')
+      await fillFields(page, { [SPREAD]: value })
+      await switchToForeignAndBack(page)
+      await expectFields(page, { [SPREAD]: value })
+
+      await finishEdit(page)
+      await expectSettings(page)
+      await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: Number(value) })
+    })
+  }
+
+  for (const where of ['新增頁', '編輯頁'] as const) {
+    test(`AC5 T63 ${where}的換匯點差清空後，切成外幣交割再切回台幣交割，顯示 0.03`, async ({ page, user }) => {
+      if (where === '新增頁') {
+        await openAddPage(page, '美股')
+        await fillFields(page, { 帳戶名稱: '永豐美股' })
+      } else {
+        await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: '0.05' } })
+        await openAccount(page, '永豐美股')
+      }
+      await fillFields(page, { [SPREAD]: '' })
+      await switchToForeignAndBack(page)
+      await expectFields(page, { [SPREAD]: '0.03' })
+
+      await (where === '新增頁' ? save(page) : finishEdit(page))
+      await expectSettings(page)
+      await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: 0.03 })
+    })
+  }
 })
 
 test.describe('AC6 帳戶名稱', () => {
@@ -783,15 +1118,19 @@ test.describe('AC7 刪除帳戶', () => {
     await expect(row(page, '國泰證券'), '重新整理後也沒有').toHaveCount(0)
   })
 
-  for (const [market, kind] of [
-    ['台股', '交易'],
-    ['台股', '股利'],
-    ['美股', '交易'],
+  for (const [market, kind, isDefault] of [
+    ['台股', '交易', false],
+    ['台股', '交易', true],
+    ['台股', '股利', false],
+    ['美股', '交易', false],
+    ['美股', '交易', true],
   ] as const) {
     const title = kind === '交易' ? '有交易紀錄（已經全部賣出）' : '只有股利紀錄'
-    test(`AC7 T24 ${title}的${market}帳戶不顯示刪除，改顯示說明`, async ({ page, addRecord }) => {
+    test(`AC7 T24 ${title}的${market}${isDefault ? '預設' : ''}帳戶不顯示刪除，改顯示說明`, async ({ page, addRecord }) => {
+      // 每個市場的第一個帳戶會自動成為預設、不能刪除，所以沒有紀錄的帳戶用第三個來比對
       await addAccount(page, '元大證券', { market })
-      await addAccount(page, '國泰證券', { market })
+      await addAccount(page, '國泰證券', { market, isDefault })
+      await addAccount(page, '富邦證券', { market })
       await addRecord('國泰證券', kind, market)
       await page.reload()
 
@@ -801,7 +1140,7 @@ test.describe('AC7 刪除帳戶', () => {
 
       // 另一個沒有紀錄的帳戶不受影響
       await finishEdit(page)
-      await openAccount(page, '元大證券')
+      await openAccount(page, '富邦證券')
       await expect(action(page, '刪除這個帳戶')).toBeVisible()
       await expect(page.getByText(USED_NOTE, { exact: true })).toHaveCount(0)
     })
@@ -818,11 +1157,59 @@ test.describe('AC7 刪除帳戶', () => {
     await expect(page.getByText(/刪除/), '沒有任何和刪除有關的說明').toHaveCount(0)
   })
 
-  test('AC7 T26 美股帳戶只有一個也可以刪除', async ({ page }) => {
+  test('AC7 T26 美股帳戶只有一個時，是預設也可以刪除', async ({ page }) => {
     await addAccount(page, '永豐美股', { market: '美股' })
+    await expect(row(page, '永豐美股')).toContainText('預設')
     await deleteAccount(page, '永豐美股')
     await page.reload()
     await expect(page.getByText(EMPTY_TITLE, { exact: true })).toBeVisible()
+  })
+
+  test('AC7 T48 美股有多個帳戶時預設帳戶不顯示刪除，改設另一個為預設後可以刪，剩一個時也可以刪', async ({ page }) => {
+    // 有台股帳戶也一樣：「只剩一個」只算美股
+    await addAccount(page, '元大證券')
+    await addAccount(page, '永豐美股', { market: '美股' })
+    await addAccount(page, '國泰美股', { market: '美股' })
+
+    await test.step('預設帳戶不顯示刪除，也沒有另外的說明', async () => {
+      await openAccount(page, '永豐美股')
+      await expectCannotDelete(page, '永豐美股')
+      await expectSelected(defaultSwitch(page), true)
+      await expect(page.getByText(/刪除/), '沒有任何和刪除有關的說明').toHaveCount(0)
+      await finishEdit(page)
+      await expectSettings(page)
+    })
+
+    await test.step('把另一個帳戶設為預設，換它不顯示刪除', async () => {
+      await makeDefault(page, '國泰美股')
+      await openAccount(page, '國泰美股')
+      await expectCannotDelete(page, '國泰美股')
+      await finishEdit(page)
+      await expectSettings(page)
+    })
+
+    await test.step('原本的預設帳戶可以刪除，預設不變', async () => {
+      await deleteAccount(page, '永豐美股')
+      await page.reload()
+      await expect(row(page, '國泰美股')).toContainText('預設')
+    })
+
+    await test.step('美股只剩一個時，是預設也可以刪除', async () => {
+      await deleteAccount(page, '國泰美股')
+      await page.reload()
+      await expect(row(page, '元大證券')).toContainText('預設')
+      await expect(row(page, '國泰美股')).toHaveCount(0)
+    })
+  })
+
+  test('AC7 T49 美股只剩一個帳戶但有交易紀錄時，不顯示刪除，改顯示說明', async ({ page, addRecord }) => {
+    await addAccount(page, '永豐美股', { market: '美股' })
+    await addRecord('永豐美股', '交易', '美股')
+    await page.reload()
+
+    await openAccount(page, '永豐美股')
+    await expect(page.getByText(USED_NOTE, { exact: true })).toBeVisible()
+    await expect(action(page, '刪除這個帳戶')).toHaveCount(0)
   })
 
   test('AC7 T27 打開編輯頁之後才有交易紀錄，按刪除會顯示「無法刪除帳戶」，帳戶還在', async ({ page, devUrl, addRecord }) => {
@@ -993,5 +1380,244 @@ test.describe('AC8 設定頁的券商帳戶卡', () => {
       await expect(page.getByRole('button', { name: '使用 Google 帳戶登入' })).toBeVisible()
       await expect(row(page, '元大證券')).toHaveCount(0)
     }
+  })
+})
+
+// page 是先打開編輯頁的裝置（手機），other 是之後才改資料的裝置（電腦）
+// T50～T52、T57：手機沒有重新讀取就儲存（Q23、Q24）；T54～T56、T58、T59、T64：手機切走再切回來，重新讀取後的畫面（Q25、Q28）
+test.describe('AC9 編輯時只儲存有改過的欄位', () => {
+  test.beforeEach(async ({ page, devUrl, user: _user }) => {
+    await openSettings(page, devUrl)
+  })
+
+  for (const market of ['台股', '美股'] as const) {
+    test(`AC9 T50 編輯${market}預設帳戶時，別的分頁換了預設，改名稱後儲存不會把預設改回來`, async ({ page, devUrl }) => {
+      await addAccount(page, '元大證券', { market })
+      await addAccount(page, '國泰證券', { market })
+      await openAccount(page, '元大證券')
+      await expectSelected(defaultSwitch(page), true)
+
+      const other = await openOtherTab(page, devUrl)
+      await makeDefault(other, '國泰證券')
+
+      await fillFields(page, { 帳戶名稱: '富邦證券' })
+      await finishEdit(page)
+      await expectSettings(page)
+
+      await page.reload()
+      await expect(row(page, '國泰證券'), '別的分頁設的預設還在').toContainText('預設')
+      await expect(row(page, '富邦證券'), '名稱已更新').toBeVisible()
+      await expect(row(page, '富邦證券')).not.toContainText('預設')
+      await expect(row(page, '元大證券')).toHaveCount(0)
+    })
+  }
+
+  for (const [market, label, value] of [
+    ['台股', '整股折扣（折）', '3.5'],
+    ['美股', '手續費率（%）', '0.3'],
+  ] as const) {
+    test(`AC9 T51 編輯${market}帳戶時，別的分頁改了${label}，改名稱後儲存兩邊的修改都在`, async ({ page, devUrl }) => {
+      await addAccount(page, '元大證券', { market })
+      await openAccount(page, '元大證券')
+
+      const other = await openOtherTab(page, devUrl)
+      await openAccount(other, '元大證券')
+      await fillFields(other, { [label]: value })
+      await finishEdit(other)
+      await expectSettings(other)
+
+      await fillFields(page, { 帳戶名稱: '富邦證券' })
+      await finishEdit(page)
+      await expectSettings(page)
+
+      await page.reload()
+      await openAccount(page, '富邦證券')
+      await expectFields(page, { [label]: value })
+    })
+  }
+
+  test('AC9 T52 沒改任何欄位按「完成」，回設定頁並顯示「已更新券商帳戶」，別的分頁的修改還在', async ({ page, devUrl }) => {
+    await addAccount(page, '元大證券')
+    await addAccount(page, '國泰證券')
+    await openAccount(page, '元大證券')
+
+    const other = await openOtherTab(page, devUrl)
+    await makeDefault(other, '國泰證券')
+
+    await finishEdit(page)
+    await expect(toast(page, '已更新券商帳戶')).toBeVisible()
+    await expectSettings(page)
+    await page.reload()
+    await expect(row(page, '國泰證券')).toContainText('預設')
+    await expect(row(page, '元大證券')).toBeVisible()
+    await expect(row(page, '元大證券')).not.toContainText('預設')
+  })
+
+  for (const market of ['台股', '美股'] as const) {
+    test(`AC9 T54 編輯${market}預設帳戶時，別的分頁換了預設，切回來後開關變成關、可以刪除，再打開就設回預設`, async ({ page, devUrl }) => {
+      await addAccount(page, '元大證券', { market })
+      await addAccount(page, '國泰證券', { market })
+      await openAccount(page, '元大證券')
+      await expectSelected(defaultSwitch(page), true)
+      await expect(page.getByText(DEFAULT_HINT)).toBeVisible()
+      await expect(action(page, '刪除這個帳戶')).toHaveCount(0)
+
+      const other = await openOtherTab(page, devUrl)
+      await makeDefault(other, '國泰證券')
+      await leaveAndReturn(page)
+
+      await expect(page.getByText(DEFAULT_HINT), '不再顯示更換說明').toHaveCount(0)
+      await expect(action(page, '刪除這個帳戶'), '出現刪除').toBeVisible()
+      await expectSelected(defaultSwitch(page), false)
+
+      await defaultSwitch(page).click()
+      await expectSelected(defaultSwitch(page), true)
+      await finishEdit(page)
+      await expectSettings(page)
+      await page.reload()
+      await expect(row(page, '元大證券'), '設回預設').toContainText('預設')
+      await expect(row(page, '國泰證券')).toBeVisible()
+      await expect(row(page, '國泰證券')).not.toContainText('預設')
+    })
+  }
+
+  for (const [market, label, value, option] of [
+    ['台股', '整股折扣（折）', '3', '月底退'],
+    ['美股', '手續費率（%）', '0.3', '海外券商'],
+  ] as const) {
+    test(`AC9 T55 編輯${market}帳戶時，別的分頁改了${label}和${option}，切回來後沒動過的欄位跟著更新`, async ({ page, devUrl }) => {
+      await addAccount(page, '元大證券', { market })
+      await openAccount(page, '元大證券')
+
+      const other = await openOtherTab(page, devUrl)
+      await editAccount(other, '元大證券', { choices: [option], fields: { 帳戶名稱: '富邦證券', [label]: value } })
+      await leaveAndReturn(page)
+
+      const latest = { 帳戶名稱: '富邦證券', [label]: value }
+      await expectFields(page, latest)
+      await expectSelected(choice(page, option), true)
+
+      await finishEdit(page)
+      await expectSettings(page)
+      await page.reload()
+      await openAccount(page, '富邦證券')
+      await expectFields(page, latest)
+      await expectSelected(choice(page, option), true)
+    })
+  }
+
+  for (const { market, label, mine, theirs, untouched } of [
+    { market: '台股', label: '整股折扣（折）', mine: '5', theirs: '3', untouched: { '整股最低手續費（元）': '28' } },
+    { market: '美股', label: '手續費率（%）', mine: '0.2', theirs: '0.3', untouched: { '最低手續費（美元）': '10' } },
+  ] as const) {
+    test(`AC9 T56 編輯${market}帳戶時改了${label}，別的分頁也改了，切回來後保留自己改的，其他欄位跟著更新`, async ({ page, devUrl }) => {
+      await addAccount(page, '元大證券', { market })
+      await openAccount(page, '元大證券')
+      await fillFields(page, { [label]: mine })
+
+      const other = await openOtherTab(page, devUrl)
+      await editAccount(other, '元大證券', { fields: { [label]: theirs, ...untouched } })
+      await leaveAndReturn(page)
+
+      // 先等沒動過的欄位更新，才知道畫面已經換成最新資料
+      await expectFields(page, untouched)
+      await expectFields(page, { [label]: mine })
+
+      await finishEdit(page)
+      await expectSettings(page)
+      await page.reload()
+      await openAccount(page, '元大證券')
+      await expectFields(page, { ...untouched, [label]: mine })
+    })
+  }
+
+  test('AC9 T57 編輯台幣交割的帳戶時，別的分頁改成外幣交割，只改換匯點差後儲存，變回台幣交割與新的點差', async ({ page, devUrl }) => {
+    await addAccount(page, '永豐美股', { market: '美股' })
+    await openAccount(page, '永豐美股')
+
+    const other = await openOtherTab(page, devUrl)
+    await editAccount(other, '永豐美股', { choices: ['外幣交割'] })
+    await expect(row(other, '永豐美股')).toContainText('外幣交割')
+
+    await fillFields(page, { [SPREAD]: '0.08' })
+    await finishEdit(page)
+    await expectSettings(page)
+    await page.reload()
+    await expect(row(page, '永豐美股')).toContainText('台幣交割')
+    await openAccount(page, '永豐美股')
+    await expectSelected(choice(page, '台幣交割'), true)
+    await expectFields(page, { [SPREAD]: '0.08' })
+  })
+
+  for (const { touched, start, mine, theirs } of [
+    {
+      touched: '換匯點差',
+      start: '台幣交割',
+      mine: (page: Page) => fillFields(page, { [SPREAD]: '0.08' }),
+      theirs: { choices: ['外幣交割'], fields: {} },
+    },
+    {
+      touched: '交割幣別',
+      start: '外幣交割',
+      mine: (page: Page) => choice(page, '台幣交割').click(),
+      theirs: { choices: ['台幣交割'], fields: { [SPREAD]: '0.05' } },
+    },
+  ]) {
+    test(`AC9 T58 編輯美股帳戶時只動過${touched}，別的分頁改了交割幣別，切回來後交割幣別和點差都保留`, async ({ page, devUrl }) => {
+      await addAccount(page, '永豐美股', { market: '美股', choices: [start] })
+      await openAccount(page, '永豐美股')
+      await mine(page)
+      const spread = await field(page, SPREAD).inputValue()
+
+      const other = await openOtherTab(page, devUrl)
+      const untouched = { '手續費率（%）': '0.3' }
+      await editAccount(other, '永豐美股', { ...theirs, fields: { ...theirs.fields, ...untouched } })
+      await leaveAndReturn(page)
+
+      // 先等沒動過的欄位更新，才知道畫面已經換成最新資料
+      await expectFields(page, untouched)
+      await expectSelected(choice(page, '台幣交割'), true)
+      await expectFields(page, { [SPREAD]: spread })
+
+      await finishEdit(page)
+      await expectSettings(page)
+      await page.reload()
+      await openAccount(page, '永豐美股')
+      await expectSelected(choice(page, '台幣交割'), true)
+      await expectFields(page, { ...untouched, [SPREAD]: spread })
+    })
+  }
+
+  test('AC9 T59 編輯美股帳戶時沒動過交割幣別和換匯點差，別的分頁改了，切回來後兩個一起更新', async ({ page, devUrl }) => {
+    await addAccount(page, '永豐美股', { market: '美股' })
+    await openAccount(page, '永豐美股')
+    const other = await openOtherTab(page, devUrl)
+
+    await editAccount(other, '永豐美股', { choices: ['外幣交割'] })
+    await leaveAndReturn(page)
+    await expectSelected(choice(page, '外幣交割'), true)
+    await expect(field(page, SPREAD)).toHaveCount(0)
+
+    await editAccount(other, '永豐美股', { choices: ['台幣交割'], fields: { [SPREAD]: '0.05' } })
+    await leaveAndReturn(page)
+    await expectSelected(choice(page, '台幣交割'), true)
+    await expectFields(page, { [SPREAD]: '0.05' })
+  })
+
+  test('AC9 T64 編輯美股帳戶時沒動過交割幣別和換匯點差，別的分頁改成外幣交割，切回來後切成台幣交割，換匯點差填 0.03', async ({ page, devUrl, user }) => {
+    await addAccount(page, '永豐美股', { market: '美股', fields: { [SPREAD]: '0.05' } })
+    await openAccount(page, '永豐美股')
+    const other = await openOtherTab(page, devUrl)
+
+    await editAccount(other, '永豐美股', { choices: ['外幣交割'] })
+    await leaveAndReturn(page)
+    await expectSelected(choice(page, '外幣交割'), true)
+    await expect(field(page, SPREAD)).toHaveCount(0)
+
+    await choice(page, '台幣交割').click()
+    await expectFields(page, { [SPREAD]: '0.03' })
+    await finishEdit(page)
+    await expectSettings(page)
+    await expectSavedSpread(user, '永豐美股', { settlement_currency: 'TWD', fx_spread: 0.03 })
   })
 })

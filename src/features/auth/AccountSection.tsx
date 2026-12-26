@@ -50,7 +50,7 @@ export function AccountSection() {
   }
 
   return (
-    <section aria-labelledby="account-heading" className="mt-6">
+    <section aria-labelledby="account-heading">
       <h2 id="account-heading" className="text-base font-bold">
         帳號
       </h2>
